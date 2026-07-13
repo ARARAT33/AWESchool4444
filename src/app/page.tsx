@@ -57,8 +57,11 @@ export default function Home() {
   const { t } = useTranslation()
 
   useEffect(() => {
-    setMounted(true)
-    resetDailyProgress()
+    const timer = setTimeout(() => {
+      setMounted(true)
+      resetDailyProgress()
+    }, 0)
+    return () => clearTimeout(timer)
   }, [])
 
   useEffect(() => {
@@ -565,13 +568,16 @@ function WelcomeScreen({
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-violet-100 via-purple-50 to-pink-50">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-violet-100 via-purple-50 to-pink-50 relative">
+      <div className="absolute top-4 right-4 z-50">
+        <LanguageSelector />
+      </div>
       <motion.div
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
         className="max-w-md w-full"
       >
-        <Card className="p-6 md:p-8 text-center">
+        <Card className="p-6 md:p-8 text-center pt-8">
           <div className="text-7xl mb-4">🎓</div>
           <h1 className="text-2xl md:text-3xl font-bold mb-2 bg-gradient-to-r from-violet-600 to-purple-600 bg-clip-text text-transparent">
             AWESchool
