@@ -16,8 +16,9 @@ export interface TTSState {
   isSpeaking: boolean
   isPaused: boolean
   isLoading: boolean
-  voices: VoiceInfo[]
-  selectedVoice: VoiceInfo | null
+voices: VoiceInfo[]
+armenianVoices: VoiceInfo[]
+selectedVoice: VoiceInfo | null
   rate: number
   pitch: number
   volume: number
@@ -71,8 +72,9 @@ export function useTTS() {
     isSpeaking: false,
     isPaused: false,
     isLoading: false,
-    voices: [],
-    selectedVoice: null,
+ voices: [],
+armenianVoices: [],
+selectedVoice: null,
     rate: persistedSettings.rate ?? 1,
     pitch: persistedSettings.pitch ?? 1,
     volume: persistedSettings.volume ?? 1,
@@ -110,8 +112,9 @@ export function useTTS() {
         }
         return {
           ...prev,
-          voices: voiceInfos,
-          selectedVoice: bestVoice || null,
+       voices: voiceInfos,
+armenianVoices: voiceInfos.filter(v => v.isArmenian),
+selectedVoice: bestVoice || null,
         }
       })
     }
@@ -328,9 +331,11 @@ export function useTTS() {
   }, [setTTSSettings])
 
   const hasArmenianVoice = state.voices.some(v => v.isArmenian)
+  const armenianVoices = state.armenianVoices
 
   return {
     ...state,
+      armenianVoices,
     speak,
     stop,
     pause,
