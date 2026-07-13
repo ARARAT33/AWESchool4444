@@ -15,82 +15,52 @@ export interface TTSState {
   isSupported: boolean
   isSpeaking: boolean
   isPaused: boolean
+  isLoading: boolean
   voices: VoiceInfo[]
-  armenianVoices: VoiceInfo[]
   selectedVoice: VoiceInfo | null
   rate: number
   pitch: number
   volume: number
-  engine: 'web-speech' | 'google-translate'
+  engine: 'web-speech' | 'espeak' | 'google-translate' | null
 }
 
 export interface TTSOptions {
-  rate?: number
-  pitch?: number
-  volume?: number
-  voice?: VoiceInfo | null
   lang?: string
 }
 
-// Տեքստը բաժանել մասերի Google Translate-ի համար (առավելագույնը ~200 նիշ)
-function chunkText(text: string, maxLen = 180): string[] {
+function chunkText(text: string): string[] {
   const chunks: string[] = []
-  let current = ''
-
-  // Բաժանել ըստ նախադասությունների
-  const sentences = text.split(/(?<=[.!?։])\s+/)
+  const sentences = text.match(/[^.!?]+[.!?]+|\s*[^.!?]+\s*/g) || [text]
+  let currentChunk = ''
 
   for (const sentence of sentences) {
-    if ((current + ' ' + sentence).length > maxLen) {
-      if (current) chunks.push(current.trim())
-      // Եթե նախադասությունը շատ երկար է՝ բաժանել ըստ ստորակետերի
-      if (sentence.length > maxLen) {
-        const parts = sentence.split(/(?<=[,;])\s+/)
-        current = ''
-        for (const part of parts) {
-          if ((current + ' ' + part).length > maxLen) {
-            if (current) chunks.push(current.trim())
-            // Եթե դեռ երկար է՝ բաժանել ըստ բառերի
-            if (part.length > maxLen) {
-              let wordChunk = ''
-              for (const word of part.split(/\s+/)) {
-                if ((wordChunk + ' ' + word).length > maxLen) {
-                  if (wordChunk) chunks.push(wordChunk.trim())
-                  wordChunk = word
-                } else {
-                  wordChunk += ' ' + word
-                }
-              }
-              if (wordChunk) chunks.push(wordChunk.trim())
-              current = ''
-            } else {
-              current = part
-            }
-          } else {
-            current += ' ' + part
-          }
-        }
-      } else {
-        current = sentence
-      }
+    if (currentChunk.length + sentence.length > 150) {
+      if (currentChunk) chunks.push(currentChunk.trim())
+      currentChunk = sentence
     } else {
-      current += ' ' + sentence
+      currentChunk += sentence
     }
   }
-
-  if (current.trim()) chunks.push(current.trim())
-  return chunks.filter(c => c.length > 0)
+  if (currentChunk) chunks.push(currentChunk.trim())
+  return chunks
 }
 
-// Google Translate TTS URL ստեղծել
 function getGoogleTTSUrl(text: string, lang = 'hy'): string {
   const encoded = encodeURIComponent(text)
   return `https://translate.google.com/translate_tts?ie=UTF-8&q=${encoded}&tl=${lang}&client=tw-ob`
 }
 
+// Queue item type
+interface QueueItem {
+  text: string
+  lang: string
+  retries: number
+}
+
 export function useTTS() {
   const persistedSettings = useProgressStore((state) => state.ttsSettings)
   const setTTSSettings = useProgressStore((state) => state.setTTSSettings)
+  const siteLanguage = useProgressStore((state) => state.language) || 'hy'
 
   const initialSupported = typeof window !== 'undefined' &&
     'speechSynthesis' in window &&
@@ -100,26 +70,26 @@ export function useTTS() {
     isSupported: initialSupported,
     isSpeaking: false,
     isPaused: false,
+    isLoading: false,
     voices: [],
-    armenianVoices: [],
     selectedVoice: null,
-    rate: persistedSettings.rate,
-    pitch: persistedSettings.pitch,
-    volume: persistedSettings.volume,
-    engine: 'web-speech',
+    rate: persistedSettings.rate ?? 1,
+    pitch: persistedSettings.pitch ?? 1,
+    volume: persistedSettings.volume ?? 1,
+    engine: null
   })
 
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
-  const googleChunksRef = useRef<string[]>([])
-  const googleChunkIndexRef = useRef(0)
+  
+  // Queue Manager refs
+  const queueRef = useRef<QueueItem[]>([])
+  const isProcessingQueue = useRef(false)
+  const currentEngineRef = useRef<'web-speech' | 'espeak' | 'google-translate' | null>(null)
 
-  // Բեռնել ձայները
+  // Voice Caching & Loading
   useEffect(() => {
-    if (typeof window === 'undefined') return
-
-    const supported = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
-    if (!supported) return
+    if (typeof window === 'undefined' || !window.speechSynthesis) return
 
     const loadVoices = () => {
       const voices = window.speechSynthesis.getVoices()
@@ -133,197 +103,209 @@ export function useTTS() {
         isDefault: v.default,
       }))
 
-      const armenianVoices = voiceInfos.filter(v => v.isArmenian)
-      let selectedVoice = armenianVoices[0] || null
-
-      if (!selectedVoice) {
-        const googleVoice = voiceInfos.find(v =>
-          v.name.toLowerCase().includes('google') &&
-          (v.lang.startsWith('ru') || v.lang.startsWith('en'))
-        )
-        selectedVoice = googleVoice || voiceInfos.find(v => v.lang.startsWith('ru')) || voiceInfos[0] || null
-      }
-
-      setState(prev => ({
-        ...prev,
-        isSupported: true,
-        voices: voiceInfos,
-        armenianVoices,
-        selectedVoice: prev.selectedVoice || selectedVoice,
-      }))
-
-      if (persistedSettings.voiceURI) {
-        const savedVoice = voiceInfos.find(v => v.voiceURI === persistedSettings.voiceURI)
-        if (savedVoice) {
-          setState(prev => ({ ...prev, selectedVoice: savedVoice }))
+      setState(prev => {
+        let bestVoice = voiceInfos.find(v => v.voiceURI === persistedSettings.voiceURI)
+        if (!bestVoice) {
+           bestVoice = voiceInfos.find(v => v.lang.startsWith(siteLanguage.split('-')[0])) || voiceInfos[0]
         }
-      }
+        return {
+          ...prev,
+          voices: voiceInfos,
+          selectedVoice: bestVoice || null,
+        }
+      })
     }
 
     loadVoices()
     window.speechSynthesis.onvoiceschanged = loadVoices
-    const timers = [100, 500, 1000].map(ms => setTimeout(loadVoices, ms))
-
     return () => {
       window.speechSynthesis.onvoiceschanged = null
-      window.speechSynthesis.cancel()
-      timers.forEach(t => clearTimeout(t))
     }
-  }, [persistedSettings.voiceURI])
+  }, [persistedSettings.voiceURI, siteLanguage])
 
-  // Web Speech API-ով խոսել (սա նախ՝ որպեսզի speakWithGoogle-ը կարողանա ֆոլբեք անել)
-  const speakWithWebSpeech = useCallback((text: string, lang: string) => {
-    if (!window.speechSynthesis) return
+  // Core playback engines
+  const playWebSpeech = (text: string, lang: string): Promise<void> => {
+    return new Promise((resolve, reject) => {
+      const utterance = new SpeechSynthesisUtterance(text)
+      utterance.rate = state.rate
+      utterance.pitch = state.pitch
+      utterance.volume = state.volume
+      utterance.lang = lang
 
-    window.speechSynthesis.cancel()
-
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.rate = state.rate
-    utterance.pitch = state.pitch
-    utterance.volume = state.volume
-    utterance.lang = lang || 'hy-AM'
-
-    const voiceToUse = state.selectedVoice
-    if (voiceToUse) {
-      const actualVoice = window.speechSynthesis.getVoices().find(
-        v => v.voiceURI === voiceToUse.voiceURI
-      )
-      if (actualVoice) utterance.voice = actualVoice
-    }
-
-    utterance.onstart = () => {
-      setState(prev => ({ ...prev, isSpeaking: true, isPaused: false, engine: 'web-speech' }))
-    }
-    utterance.onend = () => {
-      setState(prev => ({ ...prev, isSpeaking: false, isPaused: false }))
-    }
-    utterance.onerror = () => {
-      setState(prev => ({ ...prev, isSpeaking: false, isPaused: false }))
-    }
-    utterance.onpause = () => setState(prev => ({ ...prev, isPaused: true }))
-    utterance.onresume = () => setState(prev => ({ ...prev, isPaused: false }))
-
-    utteranceRef.current = utterance
-    window.speechSynthesis.speak(utterance)
-  }, [state.rate, state.pitch, state.volume, state.selectedVoice])
-
-  // Google Translate-ով խոսել - ավելի հուսալի տարբերակ
-  const speakWithGoogle = useCallback((text: string, lang: string) => {
-    if (!text) return
-
-    const chunks = chunkText(text)
-    googleChunksRef.current = chunks
-    googleChunkIndexRef.current = 0
-
-    // Ստեղծել audio էլեմենտ
-    if (!audioRef.current) {
-      audioRef.current = new Audio()
-      // Removed crossOrigin = 'anonymous' to avoid CORS block from Google Translate
-    }
-    const audio = audioRef.current
-
-    const playNextChunk = () => {
-      if (googleChunkIndexRef.current >= googleChunksRef.current.length) {
-        setState(prev => ({ ...prev, isSpeaking: false, isPaused: false, engine: 'web-speech' }))
-        return
+      if (state.selectedVoice) {
+        const actualVoice = window.speechSynthesis.getVoices().find(v => v.voiceURI === state.selectedVoice?.voiceURI)
+        if (actualVoice) utterance.voice = actualVoice
       }
 
-      const chunk = googleChunksRef.current[googleChunkIndexRef.current]
-      const url = getGoogleTTSUrl(chunk, lang)
+      utterance.onstart = () => {
+        setState(prev => ({ ...prev, isSpeaking: true, isLoading: false, engine: 'web-speech' }))
+        currentEngineRef.current = 'web-speech'
+      }
+      utterance.onend = () => {
+        resolve()
+      }
+      utterance.onerror = (e) => {
+        reject(e)
+      }
 
+      utteranceRef.current = utterance
+      window.speechSynthesis.speak(utterance)
+    })
+  }
+
+  const playAudioUrl = (url: string): Promise<void> => {
+    return new Promise((resolve, reject) => {
+      if (!audioRef.current) audioRef.current = new Audio()
+      const audio = audioRef.current
       audio.src = url
       audio.volume = state.volume
+      
+      let timeoutId = setTimeout(() => {
+        audio.pause()
+        reject(new Error('Audio timeout'))
+      }, 15000)
 
-      // Փորձել նվագարկել
-      const playPromise = audio.play()
-      if (playPromise !== undefined) {
-        playPromise.then(() => {
-          // Հաջող սկսվեց
-        }).catch((err) => {
-          console.warn('Google TTS play error:', err)
-          // Եթե Google Translate-ը չի աշխատում, փորձել Web Speech API
-          setState(prev => ({ ...prev, engine: 'web-speech' }))
-          speakWithWebSpeech(text, lang)
-        })
+      audio.onplay = () => {
+        clearTimeout(timeoutId)
+        setState(prev => ({ ...prev, isSpeaking: true, isLoading: false }))
+      }
+      audio.onended = () => resolve()
+      audio.onerror = () => {
+        clearTimeout(timeoutId)
+        reject(new Error('Audio playback error'))
       }
 
-      audio.onended = () => {
-        googleChunkIndexRef.current++
-        if (googleChunkIndexRef.current < googleChunksRef.current.length) {
-          // Փոքր դադար chunk-երի միջև
-          setTimeout(playNextChunk, 100)
+      audio.play().catch(err => {
+        clearTimeout(timeoutId)
+        reject(err)
+      })
+    })
+  }
+
+  const playEspeak = async (text: string, lang: string): Promise<void> => {
+    // Attempt self-hosted eSpeak NG fallback via relative API
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, lang })
+    })
+    if (!res.ok) throw new Error('eSpeak not available')
+    const data = await res.json()
+    if (data.audioUrl) {
+      currentEngineRef.current = 'espeak'
+      setState(prev => ({ ...prev, engine: 'espeak' }))
+      await playAudioUrl(data.audioUrl)
+    } else {
+      throw new Error('Invalid eSpeak response')
+    }
+  }
+
+  const playGoogleTranslate = async (text: string, lang: string): Promise<void> => {
+    currentEngineRef.current = 'google-translate'
+    setState(prev => ({ ...prev, engine: 'google-translate' }))
+    const url = getGoogleTTSUrl(text, lang)
+    await playAudioUrl(url)
+  }
+
+  const processQueue = useCallback(async () => {
+    if (isProcessingQueue.current || queueRef.current.length === 0) return
+    isProcessingQueue.current = true
+
+    while (queueRef.current.length > 0) {
+      const item = queueRef.current[0]
+      setState(prev => ({ ...prev, isLoading: true }))
+      
+      try {
+        // Strategy: Web Speech API -> eSpeak NG -> Google Translate
+        const langShort = item.lang.split('-')[0]
+        const hasLocalVoice = window.speechSynthesis?.getVoices().some(v => v.lang.startsWith(langShort))
+        
+        if (hasLocalVoice) {
+          try {
+            await playWebSpeech(item.text, item.lang)
+          } catch(e) {
+            console.warn('Web Speech failed, trying eSpeak')
+            throw e
+          }
         } else {
-          setState(prev => ({ ...prev, isSpeaking: false, isPaused: false, engine: 'web-speech' }))
+          try {
+            await playEspeak(item.text, langShort)
+          } catch(e) {
+            console.warn('eSpeak failed, trying Google Translate')
+            await playGoogleTranslate(item.text, langShort)
+          }
+        }
+        
+        // Success, remove from queue
+        queueRef.current.shift()
+      } catch (error) {
+        console.error('TTS Error for chunk:', error)
+        if (item.retries < 2) {
+           item.retries++
+           // Wait a bit before retry
+           await new Promise(r => setTimeout(r, 1000))
+        } else {
+           // Max retries reached, skip chunk
+           queueRef.current.shift()
         }
       }
-
-      audio.onerror = (e) => {
-        console.warn('Google TTS audio error, falling back to Web Speech API')
-        // Անմիջապես անցնել Web Speech API-ին
-        setState(prev => ({ ...prev, engine: 'web-speech' }))
-        speakWithWebSpeech(text, lang)
-      }
     }
 
-    setState(prev => ({ ...prev, isSpeaking: true, isPaused: false, engine: 'google-translate' }))
-    playNextChunk()
-  }, [speakWithWebSpeech, state.volume])
+    isProcessingQueue.current = false
+    setState(prev => ({ ...prev, isSpeaking: false, isPaused: false, isLoading: false, engine: null }))
+    currentEngineRef.current = null
+  }, [state.rate, state.pitch, state.volume, state.selectedVoice])
 
-  // Հիմնական speak ֆունկցիա - ավտոմատ լեզվի որոշում
   const speak = useCallback((text: string, options?: TTSOptions) => {
     if (!text) return
-
-    // Ստանալ լեզուն store-ից, եթե չկա options-ում
-    const siteLang = useProgressStore.getState().language || 'hy'
-    const lang = options?.lang || siteLang
-    const langShort = lang.split('-')[0] // 'hy', 'en', 'ru', etc.
-
-    // Կանգնեցնել նախորդը
+    
+    // Stop current
     if (audioRef.current) {
       audioRef.current.pause()
-      audioRef.current = null
+      audioRef.current.src = ''
     }
     if (window.speechSynthesis) {
       window.speechSynthesis.cancel()
     }
-
-    // Google Translate TTS-ը աշխատում է բոլոր լեզուների համար
-    // Ավտոմատ օգտագործել Google TTS ըստ կայքի լեզվի
-    speakWithGoogle(text, langShort)
-  }, [speakWithWebSpeech, speakWithGoogle])
+    
+    const lang = options?.lang || siteLanguage
+    const chunks = chunkText(text)
+    
+    queueRef.current = chunks.map(chunk => ({ text: chunk, lang, retries: 0 }))
+    isProcessingQueue.current = false
+    
+    processQueue()
+  }, [processQueue, siteLanguage])
 
   const stop = useCallback(() => {
+    queueRef.current = []
+    isProcessingQueue.current = false
     if (audioRef.current) {
       audioRef.current.pause()
-      audioRef.current = null
     }
     if (window.speechSynthesis) {
       window.speechSynthesis.cancel()
     }
-    googleChunksRef.current = []
-    googleChunkIndexRef.current = 0
-    setState(prev => ({ ...prev, isSpeaking: false, isPaused: false, engine: 'web-speech' }))
+    setState(prev => ({ ...prev, isSpeaking: false, isPaused: false, isLoading: false, engine: null }))
   }, [])
 
   const pause = useCallback(() => {
-    if (state.engine === 'google-translate' && audioRef.current) {
-      audioRef.current.pause()
-      setState(prev => ({ ...prev, isPaused: true }))
-    } else if (window.speechSynthesis) {
+    if (currentEngineRef.current === 'web-speech') {
       window.speechSynthesis.pause()
-      setState(prev => ({ ...prev, isPaused: true }))
+    } else if (audioRef.current) {
+      audioRef.current.pause()
     }
-  }, [state.engine])
+    setState(prev => ({ ...prev, isPaused: true }))
+  }, [])
 
   const resume = useCallback(() => {
-    if (state.engine === 'google-translate' && audioRef.current) {
-      audioRef.current.play()
-      setState(prev => ({ ...prev, isPaused: false }))
-    } else if (window.speechSynthesis) {
+    if (currentEngineRef.current === 'web-speech') {
       window.speechSynthesis.resume()
-      setState(prev => ({ ...prev, isPaused: false }))
+    } else if (audioRef.current) {
+      audioRef.current.play()
     }
-  }, [state.engine])
+    setState(prev => ({ ...prev, isPaused: false }))
+  }, [])
 
   const setVoice = useCallback((voice: VoiceInfo) => {
     setState(prev => ({ ...prev, selectedVoice: voice }))
@@ -345,7 +327,7 @@ export function useTTS() {
     setTTSSettings({ volume })
   }, [setTTSSettings])
 
-  const hasArmenianVoice = state.armenianVoices.length > 0
+  const hasArmenianVoice = state.voices.some(v => v.isArmenian)
 
   return {
     ...state,
