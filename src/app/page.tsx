@@ -20,7 +20,7 @@ import { generateUserId, generateShareCode, importSignedData } from '@/lib/data-
 import {
   Trophy, Flame, Star, Zap, Award, BookOpen,
   RefreshCw, Clock, Target, HelpCircle,
-  Settings, User, Target as TargetIcon, Camera, Share2, FileUp, Menu
+  Settings, User, Target as TargetIcon, Camera, Share2, FileUp, Menu, tText
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useThemeAndFont } from '@/hooks/use-theme-font'
