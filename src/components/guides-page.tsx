@@ -26,120 +26,117 @@ interface Guide {
   color: string
 }
 
-function useGuides(): Guide[] {
-  const { t, tText } = useTranslation()
-  return [
-  {
-    id: 'start',
-    title: '🚀 ' + t('guides.start'),
-    description: t('guides.start_desc'),
-    icon: '🚀',
-    color: 'from-violet-500 to-purple-600',
-    steps: [
-      { title: tText('Մուտքագրեք անունը'), description: tText('Գրեք ձեր անունը և ընտրեք կերպարը'), emoji: '✍️' },
-      { title: tText('Ընտրեք առարկան'), description: tText('Սեղմեք որևէ առարկայի վրա՝ սկսելու համար'), emoji: '📚' },
-      { title: tText('Կարդացեք դասը'), description: tText('Անցեք էջերով՝ սովորելու նոր բան'), emoji: '📖' },
-      { title: tText('Անցեք քննություն'), description: tText('Պատասխանեք հարցերին՝ հաջորդ դասը բացելու'), emoji: '✅' },
-    ],
-  },
-  {
-    id: 'modes',
-    title: '🏫 ' + t('guides.modes'),
-    description: t('guides.modes_desc'),
-    icon: '🎓',
-    color: 'from-blue-500 to-cyan-600',
-    steps: [
-      { title: t('mode.school'), description: t('mode.school_desc'), emoji: '🎒' },
-      { title: t('mode.university'), description: t('mode.university_desc'), emoji: '📚' },
-      { title: tText('Փոխարկեք ռեժիմը'), description: tText('Սեղմեք առարկայի վրա՝ ընտրելու ռեժիմը'), emoji: '🔄' },
-      { title: t('university.pass_threshold'), description: tText('Համալսարանայինում պետք է հանձնել 51%+'), emoji: '🎯' },
-    ],
-  },
-  {
-    id: 'tts',
-    title: '🔊 ' + t('guides.listen'),
-    description: t('guides.listen_desc'),
-    icon: '🔊',
-    color: 'from-amber-500 to-orange-600',
-    steps: [
-      { title: tText('Սեղմեք «Լսել»'), description: tText('Դասի էջում սեղմեք «Լսել» կոճակը'), emoji: '▶️' },
-      { title: 'Google TTS', description: tText('Տեքստը կարդացվում է Google-ի ձայնով'), emoji: '🗣️' },
-      { title: tText('Կարգավորեք ձայնը'), description: tText('⚙️ կոճակով փոխեք ձայնը, արագությունը'), emoji: '⚙️' },
-      { title: t('lesson.stop'), description: tText('Կրկին սեղմեք՝ դադարեցնելու համար'), emoji: '⏸️' },
-    ],
-  },
-  {
-    id: 'share',
-    title: '📤 ' + t('guides.share'),
-    description: t('guides.share_desc'),
-    icon: '📤',
-    color: 'from-green-500 to-emerald-600',
-    steps: [
-      { title: tText('Սեղմեք Share'), description: tText('Վերևում սեղմեք share կոճակը'), emoji: '📤' },
-      { title: t('share.summary'), description: tText('Անուն, դասեր, միավորներ, նվաճումներ'), emoji: '📊' },
-      { title: t('share.button'), description: tText('Ուղարկեք ընկերներին՝ share համակարգով'), emoji: '✨' },
-      { title: tText('Կամ պատճենեք'), description: tText('Պատճենեք clipboard-ից'), emoji: '📋' },
-    ],
-  },
-  {
-    id: 'export',
-    title: '💾 ' + t('guides.export'),
-    description: t('guides.export_desc'),
-    icon: '💾',
-    color: 'from-pink-500 to-rose-600',
-    steps: [
-      { title: t('export'), description: t('file.export_desc'), emoji: '📤' },
-      { title: tText('Պահպանեք ֆայլը'), description: tText('Պահպանեք անվտանգ տեղում'), emoji: '🔒' },
-      { title: t('import'), description: t('file.import_desc'), emoji: '📥' },
-      { title: tText('Ընտրեք ֆայլը'), description: tText('Ընտրեք նախկինում արտահանված ֆայլը'), emoji: '📂' },
-    ],
-  },
-  {
-    id: 'languages',
-    title: '🌐 ' + t('guides.languages'),
-    description: t('guides.languages_desc'),
-    icon: '🌐',
-    color: 'from-indigo-500 to-blue-600',
-    steps: [
-      { title: tText('Սեղմեք դրոշը'), description: tText('Վերևում սեղմեք լեզվի կոճակը'), emoji: '🏳️' },
-      { title: t('lang.search'), description: tText('200+ լեզուներից ընտրեք ձերը'), emoji: '🔍' },
-      { title: t('lang.select'), description: tText('Սեղմեք լեզվի վրա'), emoji: '✅' },
-      { title: tText('Ամբողջ կայքը փոխվում է'), description: tText('Տեքստերը, դասերը այսօրվա լեզվով'), emoji: '🌍' },
-    ],
-  },
-  {
-    id: 'achievements',
-    title: '🏆 ' + t('guides.achievements'),
-    description: t('guides.achievements_desc'),
-    icon: '🏆',
-    color: 'from-yellow-500 to-amber-600',
-    steps: [
-      { title: tText('Ավարտեք դասեր'), description: tText('Ստացեք նվաճումներ յուրաքանչյուր դասի համար'), emoji: '⭐' },
-      { title: t('stats.streak'), description: tText('Ամեն օր սովորեք՝ պահպանելու շարքը'), emoji: '🔥' },
-      { title: t('stats.points'), description: tText('Հավաքեք միավորներ և բարձրացրեք մակարդակը'), emoji: '📈' },
-      { title: tText('Մրցույթ'), description: tText('Տեսեք ձեր տեղը այլ մասնակիցների մեջ'), emoji: '🥇' },
-    ],
-  },
-  {
-    id: 'profile',
-    title: '👤 ' + t('profile.title'),
-    description: tText('Կիսվեք ձեր առաջընթարով'),
-    icon: '👤',
-    color: 'from-purple-500 to-violet-600',
-    steps: [
-      { title: t('profile.title'), description: tText('Սեղմեք 👤 վերևում'), emoji: '👤' },
-      { title: tText('Մշտական հղում'), description: tText('Ձեր պրոֆիլի URL-ը միշտ նույնն է'), emoji: '🔗' },
-      { title: t('share.button'), description: tText('Ուղարկեք ընկերներին'), emoji: '📤' },
-      { title: tText('Ցուցադրական'), description: tText('Առանց գրանցման տեսնում են ձեր վիճակագրությունը'), emoji: '👁️' },
-    ],
-  },
-  ]
-}
-
 export function GuidesPage({ onBack }: GuidesPageProps) {
-  const { t } = useTranslation()
-  const guides = useGuides()
+  const { t, tText } = useTranslation()
   const [selectedGuide, setSelectedGuide] = useState<Guide | null>(null)
+
+  // Move guides creation inside component so it can access tText
+  const guides: Guide[] = [
+    {
+      id: 'start',
+      title: '🚀 ' + t('guides.start'),
+      description: t('guides.start_desc'),
+      icon: '🚀',
+      color: 'from-violet-500 to-purple-600',
+      steps: [
+        { title: tText('Մուտքագրեք անունը'), description: tText('Գրեք ձեր անունը և ընտրեք կերպարը'), emoji: '✍️' },
+        { title: tText('Ընտրեք առարկան'), description: tText('Սեղմեք որևէ առարկայի վրա՝ սկսելու համար'), emoji: '📚' },
+        { title: tText('Կարդացեք դասը'), description: tText('Անցեք էջերով՝ սովորելու նոր բան'), emoji: '📖' },
+        { title: tText('Անցեք քննություն'), description: tText('Պատասխանեք հարցերին՝ հաջորդ դասը բացելու'), emoji: '✅' },
+      ],
+    },
+    {
+      id: 'modes',
+      title: '🏫 ' + t('guides.modes'),
+      description: t('guides.modes_desc'),
+      icon: '🎓',
+      color: 'from-blue-500 to-cyan-600',
+      steps: [
+        { title: t('mode.school'), description: t('mode.school_desc'), emoji: '🎒' },
+        { title: t('mode.university'), description: t('mode.university_desc'), emoji: '📚' },
+        { title: tText('Փոխարկեք ռեժիմը'), description: tText('Սեղմեք առարկայի վրա՝ ընտրելու ռեժիմը'), emoji: '🔄' },
+        { title: t('university.pass_threshold'), description: tText('Համալսարանայինում պետք է հանձնել 51%+'), emoji: '🎯' },
+      ],
+    },
+    {
+      id: 'tts',
+      title: '🔊 ' + t('guides.listen'),
+      description: t('guides.listen_desc'),
+      icon: '🔊',
+      color: 'from-amber-500 to-orange-600',
+      steps: [
+        { title: tText('Սեղմեք «Լսել»'), description: tText('Դասի էջում սեղմեք «Լսել» կոճակը'), emoji: '▶️' },
+        { title: 'Google TTS', description: tText('Տեքստը կարդացվում է Google-ի ձայնով'), emoji: '🗣️' },
+        { title: tText('Կարգավորեք ձայնը'), description: tText('⚙️ կոճակով փոխեք ձայնը, արագությունը'), emoji: '⚙️' },
+        { title: t('lesson.stop'), description: tText('Կրկին սեղմեք՝ դադարեցնելու համար'), emoji: '⏸️' },
+      ],
+    },
+    {
+      id: 'share',
+      title: '📤 ' + t('guides.share'),
+      description: t('guides.share_desc'),
+      icon: '📤',
+      color: 'from-green-500 to-emerald-600',
+      steps: [
+        { title: tText('Սեղմեք Share'), description: tText('Վերևում սեղմեք share կոճակը'), emoji: '📤' },
+        { title: t('share.summary'), description: tText('Անուն, դասեր, միավորներ, նվաճումներ'), emoji: '📊' },
+        { title: t('share.button'), description: tText('Ուղարկեք ընկերներին՝ share համակարգով'), emoji: '✨' },
+        { title: tText('Կամ պատճենեք'), description: tText('Պատճենեք clipboard-ից'), emoji: '📋' },
+      ],
+    },
+    {
+      id: 'export',
+      title: '💾 ' + t('guides.export'),
+      description: t('guides.export_desc'),
+      icon: '💾',
+      color: 'from-pink-500 to-rose-600',
+      steps: [
+        { title: t('export'), description: t('file.export_desc'), emoji: '📤' },
+        { title: tText('Պահպանեք ֆայլը'), description: tText('Պահպանեք անվտանգ տեղում'), emoji: '🔒' },
+        { title: t('import'), description: t('file.import_desc'), emoji: '📥' },
+        { title: tText('Ընտրեք ֆայլը'), description: tText('Ընտրեք նախկինում արտահանված ֆայլը'), emoji: '📂' },
+      ],
+    },
+    {
+      id: 'languages',
+      title: '🌐 ' + t('guides.languages'),
+      description: t('guides.languages_desc'),
+      icon: '🌐',
+      color: 'from-indigo-500 to-blue-600',
+      steps: [
+        { title: tText('Սեղմեք դրոշը'), description: tText('Վերևում սեղմեք լեզվի կոճակը'), emoji: '🏳️' },
+        { title: t('lang.search'), description: tText('200+ լեզուներից ընտրեք ձերը'), emoji: '🔍' },
+        { title: t('lang.select'), description: tText('Սեղմեք լեզվի վրա'), emoji: '✅' },
+        { title: tText('Ամբողջ կայքը փոխվում է'), description: tText('Տեքստերը, դասերը այսօրվա լեզվով'), emoji: '🌍' },
+      ],
+    },
+    {
+      id: 'achievements',
+      title: '🏆 ' + t('guides.achievements'),
+      description: t('guides.achievements_desc'),
+      icon: '🏆',
+      color: 'from-yellow-500 to-amber-600',
+      steps: [
+        { title: tText('Ավարտեք դասեր'), description: tText('Ստացեք նվաճումներ յուրաքանչյուր դասի համար'), emoji: '⭐' },
+        { title: t('stats.streak'), description: tText('Ամեն օր սովորեք՝ պահպանելու շարքը'), emoji: '🔥' },
+        { title: t('stats.points'), description: tText('Հավաքեք միավորներ և բարձրացրեք մակարդակը'), emoji: '📈' },
+        { title: tText('Մրցույթ'), description: tText('Տեսեք ձեր տեղը այլ մասնակիցների մեջ'), emoji: '🥇' },
+      ],
+    },
+    {
+      id: 'profile',
+      title: '👤 ' + t('profile.title'),
+      description: tText('Կիսվեք ձեր առաջընթարով'),
+      icon: '👤',
+      color: 'from-purple-500 to-violet-600',
+      steps: [
+        { title: t('profile.title'), description: tText('Սեղմեք 👤 վերևում'), emoji: '👤' },
+        { title: tText('Մշտական հղում'), description: tText('Ձեր պրոֆիլի URL-ը միշտ նույնն է'), emoji: '🔗' },
+        { title: t('share.button'), description: tText('Ուղարկեք ընկերներին'), emoji: '📤' },
+        { title: tText('Ցուցադրական'), description: tText('Առանց գրանցման տեսնում են ձեր վիճակագրությունը'), emoji: '👁️' },
+      ],
+    },
+  ]
 
   if (selectedGuide) {
     return (
