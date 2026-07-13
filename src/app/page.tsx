@@ -55,7 +55,7 @@ export default function Home() {
   } = useProgressStore()
 
   useThemeAndFont()
-  const { t } = useTranslation()
+  const { t, tText } = useTranslation()
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -556,7 +556,7 @@ function WelcomeScreen({
   setAvatar: (avatar: string) => void
   avatar?: string
 }) {
-  const { t } = useTranslation()
+ const { t, tText } = useTranslation()
   const [name, setName] = useState('')
   const [selectedAvatar, setSelectedAvatar] = useState(avatar || '🦊')
   const fileInputRef = useRef<HTMLInputElement>(null)
