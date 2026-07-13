@@ -95,7 +95,7 @@ export const useProgressStore = create<ProgressState>()(
       dailyProgress: 0,
       lastGoalDate: '',
       recentlyViewed: [],
-      language: 'hy',
+      language: 'en', // Default language is English
       learningMode: 'school',
 
       setUserName: (name) => set({ userName: name }),
@@ -339,7 +339,7 @@ export const useProgressStore = create<ProgressState>()(
             dailyProgress: data.dailyProgress || 0,
             lastGoalDate: data.lastGoalDate || '',
             recentlyViewed: data.recentlyViewed || [],
-            language: data.language || 'hy',
+            language: data.language || 'en', // Default to English if not specified
             learningMode: data.learningMode || 'school',
           })
           return true
@@ -371,7 +371,7 @@ export const useProgressStore = create<ProgressState>()(
         dailyProgress: 0,
         lastGoalDate: '',
         recentlyViewed: [],
-        language: 'hy',
+        language: 'en', // Default to English
         learningMode: 'school',
       }),
     }),
@@ -381,7 +381,7 @@ export const useProgressStore = create<ProgressState>()(
         ...currentState,
         ...(persistedState as object),
         // Ensure new fields have defaults
-        language: (persistedState as any)?.language || 'hy',
+        language: (persistedState as any)?.language || 'en', // Default to English if not specified
         learningMode: (persistedState as any)?.learningMode || 'school',
       }),
       storage: createJSONStorage(() => {

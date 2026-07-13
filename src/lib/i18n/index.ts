@@ -11,8 +11,8 @@
  */
 
 import { LANGUAGES, getLanguageByCode, normalizeLangCode } from './languages'
-import { hy } from './translations/hy'
 import { en } from './translations/en'
+import { hy } from './translations/hy'
 import { ru } from './translations/ru'
 import { es } from './translations/es'
 import { fr } from './translations/fr'
@@ -68,7 +68,7 @@ export type { Language } from './languages'
 // ---------------------------------------------------------------------------
 
 const STATIC_TRANSLATIONS: Record<string, TranslationDict> = {
-  hy, en, ru, es, fr, de,
+  en, hy, ru, es, fr, de,
   it, pt, zh, ja, ko, ar, tr, fa, hi, ur, bn,
   id, ms, th, vi, pl, uk, nl, sv, no, da, fi,
   cs, sk, hu, ro, bg, el, he, ka,
@@ -128,7 +128,7 @@ export function refreshFallbackCache(lang: string, newDict: TranslationDict): vo
  * Translate a UI key into the given language. Falls back to English, then
  * to the key itself.
  */
-export function t(key: string, lang: string = 'hy'): string {
+export function t(key: string, lang: string = 'en'): string {
   const code = normalizeLangCode(lang)
   const dict = getTranslations(code)
   return dict[key] || STATIC_TRANSLATIONS.en[key] || STATIC_TRANSLATIONS.hy[key] || key
