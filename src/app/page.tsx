@@ -55,7 +55,7 @@ export default function Home() {
   } = useProgressStore()
 
   useThemeAndFont()
-  const { t } = useTranslation()
+  const { t, tText } = useTranslation()
 
   useEffect(() => {
     const timer = setTimeout(() => {

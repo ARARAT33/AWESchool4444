@@ -236,7 +236,7 @@ export function UniversityBook({ subject, onBack, onComplete }: UniversityBookPr
 
       if (passed) {
         completeLesson(subject.id, `uni-${subject.id}-ch${currentChapter + 1}`, score)
-        toast.success(tText(`{tText("Գլուխ")} ${currentChapter + 1} հանձնված է!`) + ` ${score}%`)
+        toast.success(t('university.chapter') + ` ${currentChapter + 1} ` + tText('հանձնված է!') + ` ${score}%`)
       } else {
         toast.error(tText('Չհանձնվեց:') + ' ' + tText('Պետք է նվազագույնը') + ` ${chapter.test.passThreshold}%`)
       }
