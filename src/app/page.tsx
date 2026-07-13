@@ -20,7 +20,7 @@ import { generateUserId, generateShareCode, importSignedData } from '@/lib/data-
 import {
   Trophy, Flame, Star, Zap, Award, BookOpen,
   RefreshCw, Clock, Target, HelpCircle,
-  Settings, User, Target as TargetIcon, Camera, Share2, FileUp, Menu
+  Settings, User, Target as TargetIcon, Camera, Share2, FileUp
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useThemeAndFont } from '@/hooks/use-theme-font'
@@ -259,7 +259,7 @@ export default function Home() {
                     <div>
                       <div className="text-sm text-gray-500">{t('continue_learning')}</div>
                       <div className="font-bold text-gray-800">
-                        {getSubject(lastVisitedSubject)?.icon} {getSubject(lastVisitedSubject)?.name}
+                        {getSubject(lastVisitedSubject)?.icon} {tText(getSubject(lastVisitedSubject)?.name || '')}
                       </div>
                     </div>
                   </div>

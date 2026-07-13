@@ -77,22 +77,29 @@ function getMemCache(lang: string): Record<string, string> {
 // Google Translate API (free public endpoint)
 // ---------------------------------------------------------------------------
 
-async function googleTranslate(text: string, target: string, source: string = 'auto'): Promise<string> {
+async function googleTranslate(text: string, target: string, source: string = 'auto'): Promise<string | null> {
   if (!text || !target) return text
   // Skip translating if text already looks like target language (heuristic:
   // if it has no Latin / Armenian / Cyrillic letters we can't translate anyway)
   try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(source)}&tl=${encodeURIComponent(target)}&dt=t&q=${encodeURIComponent(text)}`
-    const resp = await fetch(url)
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(source)}&tl=${encodeURIComponent(target)}&dt=t`
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: `q=${encodeURIComponent(text)}`
+    })
     if (!resp.ok) throw new Error('HTTP ' + resp.status)
     const data = await resp.json()
     if (Array.isArray(data) && Array.isArray(data[0])) {
       return (data[0] as any[][]).map((seg) => seg[0]).join('')
     }
   } catch (e) {
-    // Network error, blocked, etc. — fall through to English fallback below
+    // Network error, blocked, etc.
+    return null
   }
-  return text // fallback to English source
+  return null
 }
 
 // ---------------------------------------------------------------------------
@@ -153,8 +160,10 @@ export async function translateMissing(
     let p = pending.get(cacheKey)
     if (!p) {
       p = googleTranslate(enText, lang).then((translated) => {
-        cache[key] = translated
-        return translated
+        if (translated !== null) {
+          cache[key] = translated
+        }
+        return translated || enText
       }).finally(() => {
         // Small delay before clearing so concurrent callers can dedupe
         setTimeout(() => pending.delete(cacheKey), 100)
@@ -190,7 +199,13 @@ export function translateText(
 
   // Look up in cache by text (key = lang + '|' + text)
   const cache = getMemCache(lang)
-  const cacheKey = '__text__:' + text.slice(0, 200)
+  // Use a simple hash for the cache key to avoid collisions with long texts sharing the same prefix
+  let hash = 0;
+  for (let i = 0; i < text.length; i++) {
+    hash = ((hash << 5) - hash) + text.charCodeAt(i);
+    hash |= 0;
+  }
+  const cacheKey = '__text__:' + hash + ':' + text.length
   if (cache[cacheKey]) return cache[cacheKey]
 
   // Queue async translation
@@ -199,10 +214,12 @@ export function translateText(
     let p = pending.get(reqKey)
     if (!p) {
       p = googleTranslate(text, lang).then((translated) => {
-        cache[cacheKey] = translated
-        // Also store in localStorage
-        writeCache(lang, cache)
-        return translated
+        if (translated !== null) {
+          cache[cacheKey] = translated
+          // Also store in localStorage
+          writeCache(lang, cache)
+        }
+        return translated || text
       }).finally(() => {
         setTimeout(() => pending.delete(reqKey), 100)
       })

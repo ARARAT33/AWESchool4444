@@ -70,7 +70,7 @@ function generateBookChapters(subject: Subject): BookChapter[] {
 
     const chapterTitle = chapterLessons[0] 
       ? `${chapterLessons[0].title.split(' ')[0]} Գիտություն և Բարձրագույն Հետազոտություն` 
-      : `${subject.name} — Գլուխ ${ch + 1}`
+      : `${subject.name} — {tText("Գլուխ")} ${ch + 1}`
 
     const pages: BookPage[] = []
 
@@ -251,7 +251,7 @@ export function UniversityBook({ subject, onBack, onComplete }: UniversityBookPr
 
       if (passed) {
         completeLesson(subject.id, `uni-${subject.id}-ch${currentChapter + 1}`, score)
-        toast.success(tText(`Գլուխ ${currentChapter + 1} հանձնված է!`) + ` ${score}%`)
+        toast.success(tText(`{tText("Գլուխ")} ${currentChapter + 1} հանձնված է!`) + ` ${score}%`)
       } else {
         toast.error(tText('Չհանձնվեց:') + ' ' + tText('Պետք է նվազագույնը') + ` ${chapter.test.passThreshold}%`)
       }
