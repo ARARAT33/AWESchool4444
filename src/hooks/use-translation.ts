@@ -10,19 +10,34 @@ import {
   subscribeToTranslations,
   translateText as i18nTranslateText,
   hasStaticTranslation,
+  refreshFallbackCache,
 } from '@/lib/i18n'
 import { Lesson, Subject, LessonSection, QuizQuestion, LessonContent } from '@/lib/types'
 
 export function useTranslation() {
   const language = useProgressStore((state) => state.language)
   const [, setTick] = useState(0)
+  const [translationsLoaded, setTranslationsLoaded] = useState(false)
 
+  // Force re-render when translations are updated
   useEffect(() => {
-    if (hasStaticTranslation(language)) return
+    if (hasStaticTranslation(language)) {
+      setTranslationsLoaded(true)
+      return
+    }
+    
     const unsubscribe = subscribeToTranslations(language, () => {
       setTick((n) => n + 1)
+      setTranslationsLoaded(true)
     })
-    return unsubscribe
+    
+    // Mark as loaded after a short delay to allow initial cache check
+    const timer = setTimeout(() => setTranslationsLoaded(true), 100)
+    
+    return () => {
+      unsubscribe()
+      clearTimeout(timer)
+    }
   }, [language])
 
   const t = useCallback((key: string) => translate(key, language), [language])
@@ -79,5 +94,5 @@ export function useTranslation() {
     }
   }, [language, tText, tLesson])
 
-  return { t, language, langInfo, tLesson, tSubject, tText }
+  return { t, language, langInfo, tLesson, tSubject, tText, translationsLoaded }
 }

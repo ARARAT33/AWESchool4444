@@ -98,6 +98,11 @@ export function getTranslations(lang: string): TranslationDict {
 
 const fallbackCache = new Map<string, TranslationDict>()
 
+/**
+ * Get or create a reactive fallback translations object for a language.
+ * This proxy ensures that any access to a key triggers async translation
+ * if needed, and the cache is updated in real-time.
+ */
 function makeFallback(lang: string): TranslationDict {
   let d = fallbackCache.get(lang)
   if (!d) {
@@ -105,6 +110,14 @@ function makeFallback(lang: string): TranslationDict {
     fallbackCache.set(lang, d)
   }
   return d
+}
+
+/**
+ * Refresh the fallback cache for a language with newly translated values.
+ * This is called by subscribeToTranslations when new translations arrive.
+ */
+export function refreshFallbackCache(lang: string, newDict: TranslationDict): void {
+  fallbackCache.set(lang, newDict)
 }
 
 // ---------------------------------------------------------------------------
@@ -149,7 +162,7 @@ export function subscribeToTranslations(
   // the new translations.
   translateMissing(code, dict, (newDict) => {
     if (cancelled) return
-    fallbackCache.set(code, newDict)
+    refreshFallbackCache(code, newDict)
     onUpdate(newDict)
   })
 
