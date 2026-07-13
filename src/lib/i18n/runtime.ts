@@ -93,10 +93,12 @@ async function googleTranslate(text: string, target: string, source: string = 'a
     if (!resp.ok) throw new Error('HTTP ' + resp.status)
     const data = await resp.json()
     if (Array.isArray(data) && Array.isArray(data[0])) {
-      return (data[0] as any[][]).map((seg) => seg[0]).join('')
+      const result = (data[0] as any[][]).map((seg) => seg[0]).filter(Boolean).join('')
+      return result || null
     }
   } catch (e) {
     // Network error, blocked, etc.
+    console.warn('Translation failed for text:', text, 'error:', e)
     return null
   }
   return null
