@@ -55,7 +55,7 @@ export default function Home() {
   } = useProgressStore()
 
   useThemeAndFont()
-  const { t, tText } = useTranslation()
+  const { t } = useTranslation()
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -556,7 +556,7 @@ function WelcomeScreen({
   setAvatar: (avatar: string) => void
   avatar?: string
 }) {
- const { t, tText } = useTranslation()
+  const { t } = useTranslation()
   const [name, setName] = useState('')
   const [selectedAvatar, setSelectedAvatar] = useState(avatar || '🦊')
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -688,8 +688,8 @@ function WelcomeScreen({
               <div>🏆 {t('stats.achievements')}</div>
             </div>
             <div className="p-2 bg-pink-50 rounded">
-              <div className="text-lg">🔊</div>
-              <div>🔊 TTS</div>
+              <div className="text-lg">🌍</div>
+              <div>🌍 {tText('Թարգմանություն')}</div>
             </div>
             <div className="p-2 bg-blue-50 rounded">
               <div className="text-lg">🎓</div>

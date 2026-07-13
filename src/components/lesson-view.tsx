@@ -15,9 +15,7 @@ import { Lesson } from '@/lib/types'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useProgressStore } from '@/lib/store/progress'
 import { useDeviceDetect } from '@/hooks/use-device-detect'
-import { useTTS } from '@/hooks/use-tts'
 import { useTranslation } from '@/hooks/use-translation'
-import { TTSControls } from '@/components/tts-controls'
 
 interface LessonViewProps {
   lesson: Lesson
@@ -36,7 +34,6 @@ export function LessonView({
   const [fullscreen, setFullscreen] = useState(false)
   const { toggleFavorite, isFavorite, toggleBookmark, isBookmarked, addStudyTime } = useProgressStore()
   const device = useDeviceDetect()
-  const tts = useTTS()
   const { t, tLesson, tText } = useTranslation()
 
   // Թարգմանել դասը ընթացիկ լեզվով
@@ -74,45 +71,9 @@ export function LessonView({
     }
   }, [lesson.id, addStudyTime])
 
-  // Կանգնեցնել TTS երբ լքում ենք դասը (միայն մեկ անգամ)
-  useEffect(() => {
-    return () => {
-      // Անմիջապես կանչել window.speechSynthesis.cancel
-      if (typeof window !== 'undefined' && window.speechSynthesis) {
-        window.speechSynthesis.cancel()
-      }
-    }
-  }, [])
-
-  const getCurrentText = (): string => {
-    if (currentPage === 'intro') return translatedLesson.content.intro
-    if (currentPage === 'funFact') return translatedLesson.content.funFact || ''
-    if (currentPage === 'summary') return translatedLesson.content.summary
-    if (currentPage === 'keyTerms' && translatedLesson.content.keyTerms) {
-      return translatedLesson.content.keyTerms.map(t => `${t.term} - ${t.definition}`).join('. ')
-    }
-    if (currentPage === 'exercises' && translatedLesson.content.exercises) {
-      return translatedLesson.content.exercises.join('. ')
-    }
-    if (typeof currentPage === 'number') {
-      const section = translatedLesson.content.sections[currentPage]
-      return section.body + (section.example ? ` ${tText('Օրինակ՝')} ${section.example}` : '')
-    }
-    return ''
-  }
-
-  const handleSpeak = () => {
-    if (tts.isSpeaking) {
-      tts.stop()
-      return
-    }
-    tts.speak(getCurrentText())
-  }
-
   const goNextPage = () => {
     if (currentIndex < totalPages - 1) {
       setCurrentPage(pages[currentIndex + 1].id)
-      tts.stop()
       // Սքրոլ վերև
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
@@ -121,7 +82,6 @@ export function LessonView({
   const goPrevPage = () => {
     if (currentIndex > 0) {
       setCurrentPage(pages[currentIndex - 1].id)
-      tts.stop()
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
   }
@@ -199,29 +159,6 @@ export function LessonView({
             <Clock className="w-3 h-3" />
             {lesson.duration} {tText('ր')}
           </Badge>
-          {tts.isSupported && (
-            <>
-              <Button
-                onClick={handleSpeak}
-                variant={tts.isSpeaking ? 'default' : 'outline'}
-                size="sm"
-                className={tts.isSpeaking ? 'bg-violet-600 hover:bg-violet-700' : ''}
-              >
-                {tts.isSpeaking ? (
-                  <>
-                    <Pause className="w-4 h-4 mr-1" />
-                    <span className="hidden sm:inline">{t('lesson.stop')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="w-4 h-4 mr-1" />
-                    <span className="hidden sm:inline">{t('lesson.listen')}</span>
-                  </>
-                )}
-              </Button>
-              <TTSControls tts={tts} />
-            </>
-          )}
         </div>
       </div>
 

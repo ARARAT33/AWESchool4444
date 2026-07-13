@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -12,7 +12,6 @@ import {
 } from 'lucide-react'
 import { Subject, Lesson } from '@/lib/types'
 import { useProgressStore } from '@/lib/store/progress'
-import { useTTS } from '@/hooks/use-tts'
 import { useTranslation } from '@/hooks/use-translation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toast } from 'sonner'
@@ -57,7 +56,7 @@ interface BookTest {
 // տարբերվում է դպրոցականից՝ խորությամբ և կառուցվածքով:
 
 
-function generateBookChapters(subject: Subject): BookChapter[] {
+function generateBookChapters(subject: Subject, tText: (t: string) => string): BookChapter[] {
   const chapters: BookChapter[] = []
   const lessons = subject.lessons || []
   
@@ -69,8 +68,8 @@ function generateBookChapters(subject: Subject): BookChapter[] {
     if (chapterLessons.length === 0 && ch > 0) break
 
     const chapterTitle = chapterLessons[0] 
-      ? `${chapterLessons[0].title.split(' ')[0]} Գիտություն և Բարձրագույն Հետազոտություն` 
-      : `${subject.name} — Գլուխ ${ch + 1}`
+      ? `${chapterLessons[0].title.split(' ')[0]} ` + tText('Գիտություն և Բարձրագույն Հետազոտություն')
+      : `${subject.name} — ` + tText('Գլուխ') + ` ${ch + 1}`
 
     const pages: BookPage[] = []
 
@@ -79,20 +78,20 @@ function generateBookChapters(subject: Subject): BookChapter[] {
       const sectionHeading = lessonForPage?.title || subject.name;
       
       const content: string[] = [
-        `${sectionHeading}: Ֆունդամենտալ Անալիզ և Համապարփակ Տեսություն - Մակարդակ ${p + 1}`,
-        `Այս բարդացված գլուխը ուսումնասիրում է ${subject.name} առարկայի խորքային և ամենավիճահարույց պարադիգմները:`,
-        `Մենք դիտարկում ենք ոչ միայն զուտ էմպիրիկ տվյալների վերլուծությունը, այլև մետատեսական հիմնախնդիրները:`,
-        `Բարդագույն մաթեմատիկական, վիճակագրական, տրամաբանական և քվանտային մոդելավորման միջոցով աշխարհի առաջա:`,
-        `Գործնական և արդյունաբերական աննախադեպ կիրառություններում նեյրոնային գլոբալ ցանցերի և այլ համակարգերի:`,
-        `Վերջին հետազոտությունները ցույց են տալիս, որ այս ուղղության զարգացումը կարող է հանգեցնել տեխնոլոգիական:`,
+        `${sectionHeading}: ` + tText('Ֆունդամենտալ Անալիզ և Համապարփակ Տեսություն - Մակարդակ') + ` ${p + 1}`,
+        tText('Այս բարդացված գլուխը ուսումնասիրում է') + ` ${subject.name} ` + tText('առարկայի խորքային և ամենավիճահարույց պարադիգմները, որոնք հանդիսանում են միջազգային ակադեմիական և գիտական հանրության ժամանակակից քննարկումների առանցքը:'),
+        tText('Մենք դիտարկում ենք ոչ միայն զուտ էմպիրիկ տվյալների վերլուծությունը, այլև մետատեսական հիմնախնդիրները, հայեցակարգային բացերը և պարադոքսները, որոնք թելադրում են') + ` ${sectionHeading}-` + tText('ի զարգացման անկանխատեսելի հետագիծը վերջին տասնամյակներում:'),
+        tText('Բարդագույն մաթեմատիկական, վիճակագրական, տրամաբանական և քվանտային մոդելավորման միջոցով աշխարհի առաջատար մասնագետները կարողանում են մեկուսացնել խիստ անկախ փոփոխականները, նվազեցնել էնտրոպիան և ճշգրտորեն գնահատել համակարգի ընդհանուր վարքագիծը խիստ միկրո և մակրո մակարդակներում:'),
+        tText('Գործնական և արդյունաբերական աննախադեպ կիրառություններում (ինչպես օրինակ՝ նեյրոնային գլոբալ ցանցերի օպտիմիզացիան, բարդագույն մոլեկուլային ու կենսաբանական սինթեզը կամ մակրոտնտեսական գլոբալ ճգնաժամերի կանխատեսումները) այս հզոր ֆորմալիզմը թույլ է տալիս գտնել էլեգանտ և օպտիմալ լուծումներ, որոնք նախկինում համարվում էին անհնարին և գիտաֆանտաստիկայի ժանրից:'),
+        tText('Վերջին հետազոտությունները ցույց են տալիս, որ այս ուղղության զարգացումը կարող է հանգեցնել տեխնոլոգիական սինգուլյարության՝ ամբողջովին փոխելով մարդկության կյանքի որակը և գոյատևման հնարավորությունները ապագայում:')
       ];
 
       const keyPoints: string[] = [
-        `${sectionHeading}ի էպիստեմոլոգիական և գոնթոլոգիական հիմքերը`,
-        `Բազմաչափ կոմպլեքս համակարգերի դինամիկ մոդելավորում`,
-        `Ոչ գծային դինամիկա, ֆրակտալներ և քաոսի տեսություն`,
-        `Բարձրագույն մաթեմատիկական ապարատի կիրառություն դիսկրետ խնդիրներում`,
-        `Քվանտային էֆեկտների ազդեցությունը մակրոհամակարգերի վրա`
+        `${sectionHeading} ` + tText('ի էպիստեմոլոգիական և օնթոլոգիական հիմքերը'),
+        tText('Բազմաչափ կոմպլեքս համակարգերի դինամիկ մոդելավորում'),
+        tText('Ոչ գծային դինամիկա, ֆրակտալներ և քաոսի տեսություն'),
+        tText('Բարձրագույն մաթեմատիկական ապարատի կիրառություն դիսկրետ խնդիրներում'),
+        tText('Քվանտային էֆեկտների ազդեցությունը մակրոհամակարգերի վրա')
       ];
 
       const formulas: string[] = [
@@ -104,7 +103,7 @@ function generateBookChapters(subject: Subject): BookChapter[] {
 
       pages.push({
         number: p + 1,
-        title: `Էջ ${p + 1}: ${sectionHeading}ի Խորացված Դիտարկում`,
+        title: tText('Էջ') + ` ${p + 1}: ${sectionHeading} ` + tText('ի Խորացված Դիտարկում'),
         content,
         keyPoints,
         formulas: p % 2 === 0 ? formulas : undefined
@@ -115,39 +114,39 @@ function generateBookChapters(subject: Subject): BookChapter[] {
       passThreshold: 75, // 75% for extra challenge
       questions: [
         {
-          question: `Ո՞ր պնդումն է լավագույնս նկարագրում ${subject.name}ի ժամանակակից ակադեմիական պարադիգմի բարդությունը`,
+          question: tText('Ո՞ր պնդումն է լավագույնս նկարագրում') + ` ${subject.name} ` + tText('ի ժամանակակից ակադեմիական պարադիգմի բարդությունը:'),
           options: [
-            `Այն հիմնված է կոմպլեքս համակարգերի վերլուծության, ոչ գծային դինամիկայի և մետատեսական մոդելների վրա`,
-            `Այն բացառապես հրաժարվում է բարձրագույն մաթեմատիկական ապարատից հօգուտ պարզ տրամաբանության:`,
-            `Այն վերաբերում է միայն էմպիրիկ դիտարկումներին՝ ամբողջովին անտեսելով տեսական հենքը:`,
-            `Այն սահմանափակվում է միայն սկզբնական, դարերով հայտնի հասկացություններով և չի զարգանում:`
+            tText('Այն հիմնված է կոմպլեքս համակարգերի վերլուծության, ոչ գծային դինամիկայի և մետատեսական մոդելների վրա:'),
+            tText('Այն բացառապես հրաժարվում է բարձրագույն մաթեմատիկական ապարատից հօգուտ պարզ տրամաբանության:'),
+            tText('Այն վերաբերում է միայն էմպիրիկ դիտարկումներին՝ ամբողջովին անտեսելով տեսական հենքը:'),
+            tText('Այն սահմանափակվում է միայն սկզբնական, դարերով հայտնի հասկացություններով և չի զարգանում:')
           ],
           correctAnswer: 0,
-          explanation: `Ակադեմիական բարձրագույն մակարդակում այն պահանջում է խորը անալիզ, ոչ գծային մոդելավորում:`,
+          explanation: tText('Ակադեմիական բարձրագույն մակարդակում այն պահանջում է խորը անալիզ, ոչ գծային մոդելավորում և բազմաչափ վերլուծություն:'),
           difficulty: 'advanced'
         },
         {
-          question: `Ինչպե՞ս է մետատեսական անալիզը օգնում ${subject.name}ի ուսումնասիրմանը`,
+          question: tText('Ինչպե՞ս է մետատեսական անալիզը և անկախ փոփոխականների մեկուսացումը օգնում') + ` ${subject.name} ` + tText('ի ուսումնասիրության մեջ:'),
           options: [
-            `Այն ժամանակի անիմաստ վատնում է և չի տալիս ոչ մի գործնական արդյունք:`,
-            `Թույլ է տալիս ճշգրտորեն գնահատել համակարգի ընդհանուր վարքագիծը:`,
-            `Այն պարզեցնում է ցանկացած գլոբալ խնդիր:`,
-            `Ամբողջովին կանգնեցնում է հետազոտությունը:`,
+            tText('Այն ժամանակի անիմաստ վատնում է և չի տալիս ոչ մի գործնական արդյունք:'),
+            tText('Թույլ է տալիս ճշգրտորեն գնահատել համակարգի ընդհանուր և անկանխատեսելի վարքագիծը միկրո և մակրո մակարդակներում:'),
+            tText('Այն պարզեցնում է ցանկացած գլոբալ խնդիր մինչև առաջին դասարանի տարրական թվաբանական գործողություններ:'),
+            tText('Ամբողջովին կանգնեցնում է հետազոտությունը իր անհաղթահարելի բարդության պատճառով:')
           ],
           correctAnswer: 1,
-          explanation: `Մետատեսական մոտեցումը ապահովում է համապարփակ հայացք համակարգին:`,
+          explanation: tText('Մետատեսական մոտեցումը ապահովում է համապարփակ և հզոր հայացք համակարգին, թույլ տալով հասկանալ դրա ներքին, թաքնված դինամիկան:'),
           difficulty: 'advanced'
         },
         {
-          question: `Ի՞նչ կարող է լինել ${subject.name}ի ոլորտում նորագույն տեխնոլոգիաների կիրառման արդյունքը`,
+          question: tText('Ի՞նչ կարող է լինել') + ` ${subject.name} ` + tText('ի ոլորտում նորագույն տեխնոլոգիաների կիրառման վերջնական արդյունքներից մեկը:'),
           options: [
-            `Տեխնոլոգիական լճացում և գիտելիքի կորուստ`,
-            `Տեխնոլոգիական սինգուլյարություն և կյանքի որակի փոխակերպում`,
-            `Ոլորտի ամբողջական անտեսում արդյունաբերության կողմից`,
-            `Վերադարձ դեպի միջնադարյան մեթոդներ`,
+            tText('Տեխնոլոգիական լճացում և գիտելիքի կորուստ'),
+            tText('Տեխնոլոգիական սինգուլյարություն և կյանքի որակի ամբողջական փոխակերպում'),
+            tText('Ոլորտի ամբողջական անտեսում արդյունաբերության կողմից'),
+            tText('Վերադարձ դեպի միջնադարյան մեթոդներ'),
           ],
           correctAnswer: 1,
-          explanation: `Տեքստում նշվում է, որ վերջին հետազոտությունների զարգացումը կարող է հանգեցնել նոր հնարավորությունների:`,
+          explanation: tText('Տեքստում նշվում է, որ վերջին հետազոտությունների զարգացումը կարող է հանգեցնել տեխնոլոգիական սինգուլյարության և էապես բարձրացնել կյանքի որակը:'),
           difficulty: 'advanced'
         }
       ]
@@ -165,7 +164,11 @@ function generateBookChapters(subject: Subject): BookChapter[] {
 }
 
 export function UniversityBook({ subject, onBack, onComplete }: UniversityBookProps) {
-  const [chapters] = useState(() => generateBookChapters(subject))
+  const { t, tSubject, tText } = useTranslation()
+  const translatedSubject = tSubject(subject)
+  const { addRecentlyViewed, completeLesson } = useProgressStore()
+
+  const chapters = useMemo(() => generateBookChapters(translatedSubject, tText), [translatedSubject, tText])
   const [currentChapter, setCurrentChapter] = useState(0)
   const [currentPage, setCurrentPage] = useState(0)
   const [showTest, setShowTest] = useState(false)
@@ -174,11 +177,6 @@ export function UniversityBook({ subject, onBack, onComplete }: UniversityBookPr
   const [showExplanation, setShowExplanation] = useState(false)
   const [testResult, setTestResult] = useState<{ passed: boolean; score: number } | null>(null)
   const [bookmarked, setBookmarked] = useState(false)
-
-  const tts = useTTS()
-  const { t, tSubject, tText } = useTranslation()
-  const translatedSubject = tSubject(subject)
-  const { addRecentlyViewed, completeLesson } = useProgressStore()
 
   const chapter = chapters[currentChapter]
   const page = chapter.pages[currentPage]
@@ -193,13 +191,11 @@ export function UniversityBook({ subject, onBack, onComplete }: UniversityBookPr
   const handleNextPage = () => {
     if (currentPage < totalPages - 1) {
       setCurrentPage(currentPage + 1)
-      tts.stop()
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } else if (currentChapter < totalChapters - 1) {
       setCurrentChapter(currentChapter + 1)
       setCurrentPage(0)
       setShowTest(true)
-      tts.stop()
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } else {
       // {t('university.book_title')} ✓
@@ -210,23 +206,12 @@ export function UniversityBook({ subject, onBack, onComplete }: UniversityBookPr
   const handlePrevPage = () => {
     if (currentPage > 0) {
       setCurrentPage(currentPage - 1)
-      tts.stop()
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } else if (currentChapter > 0) {
       setCurrentChapter(currentChapter - 1)
       setCurrentPage(chapters[currentChapter - 1].pages.length - 1)
-      tts.stop()
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
-  }
-
-  const handleSpeak = () => {
-    if (tts.isSpeaking) {
-      tts.stop()
-      return
-    }
-    const text = page.content.join(' ') + ' ' + page.keyPoints.join('. ')
-    tts.speak(text)
   }
 
   const handleTestAnswer = (answerIndex: number) => {
@@ -251,11 +236,9 @@ export function UniversityBook({ subject, onBack, onComplete }: UniversityBookPr
 
       if (passed) {
         completeLesson(subject.id, `uni-${subject.id}-ch${currentChapter + 1}`, score)
-        const chapterMessage = `${tText('Գլուխ')} ${currentChapter + 1} ${tText('հանձնված է')}!`
-        toast.success(chapterMessage + ` ${score}%`)
+        toast.success(tText(`{tText("Գլուխ")} ${currentChapter + 1} հանձնված է!`) + ` ${score}%`)
       } else {
-        const errorMsg = `${tText('Չհանձնվեց:')} ${tText('Պետք է նվազագույնը')} ${chapter.test.passThreshold}%`
-        toast.error(errorMsg)
+        toast.error(tText('Չհանձնվեց:') + ' ' + tText('Պետք է նվազագույնը') + ` ${chapter.test.passThreshold}%`)
       }
     }
   }
@@ -307,16 +290,6 @@ export function UniversityBook({ subject, onBack, onComplete }: UniversityBookPr
           <Button variant="ghost" size="sm" onClick={() => setBookmarked(!bookmarked)}>
             <BookMarked className={`w-4 h-4 ${bookmarked ? 'fill-violet-500 text-violet-500' : ''}`} />
           </Button>
-          {tts.isSupported && (
-            <Button
-              variant={tts.isSpeaking ? 'default' : 'outline'}
-              size="sm"
-              onClick={handleSpeak}
-              className={tts.isSpeaking ? 'bg-violet-600' : ''}
-            >
-              {tts.isSpeaking ? <Pause className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </Button>
-          )}
         </div>
       </div>
 

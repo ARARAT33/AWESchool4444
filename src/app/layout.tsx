@@ -22,11 +22,11 @@ const notoArmenian = Noto_Sans_Armenian({
 
 export const metadata: Metadata = {
   title: "AWESchool - Կրթական Հարթակ",
-  description: "AWESchool - Ինտերակտիվ կրթական հարթակ 200+ առարկաներով, հայերեն ձայնով, QR կոդով տվյալների փոխանցմամբ",
+  description: "AWESchool - Ինտերակտիվ կրթական հարթակ 200+ առարկաներով և QR կոդով տվյալների փոխանցմամբ",
   keywords: ["AWESchool", "կրթություն", "խաղ", "երեխաներ", "մաթեմատիկա", "ծրագրավորում", "համալսարանական"],
   authors: [{ name: "AWESchool" }],
   icons: {
-    icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
+    icon: "/logo.svg",
   },
   openGraph: {
     title: "Գիտելիքի Աշխարհ",

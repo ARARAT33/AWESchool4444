@@ -1,15 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 
-// TTS կարգավորումների տիպ
-interface TTSSettings {
-  voiceURI: string | null
-  rate: number
-  pitch: number
-  volume: number
-  lang: string
-}
-
 interface ProgressState {
   completedLessons: Record<string, number> // lessonId -> best score (%)
   currentLesson: Record<string, string> // subjectId -> next lesson id
@@ -25,7 +16,6 @@ interface ProgressState {
   timeSpent: Record<string, number>
   lastVisitedSubject?: string
   totalStudyTime: number
-  ttsSettings: TTSSettings
   fontSize: 'small' | 'medium' | 'large'
   theme: 'light' | 'dark' | 'auto'
   userId: string // մշտական օգտատիրոջ ID
@@ -60,7 +50,6 @@ interface ProgressState {
   getHintsUsed: (lessonId: string) => number
   addStudyTime: (lessonId: string, minutes: number) => void
   setLastVisitedSubject: (subjectId: string) => void
-  setTTSSettings: (settings: Partial<TTSSettings>) => void
   setFontSize: (size: 'small' | 'medium' | 'large') => void
   setTheme: (theme: 'light' | 'dark' | 'auto') => void
   exportData: () => string
@@ -97,13 +86,6 @@ export const useProgressStore = create<ProgressState>()(
       timeSpent: {},
       lastVisitedSubject: undefined,
       totalStudyTime: 0,
-      ttsSettings: {
-        voiceURI: null,
-        rate: 0.9,
-        pitch: 1.0,
-        volume: 1.0,
-        lang: 'hy-AM',
-      },
       fontSize: 'medium',
       theme: 'auto',
       userId: '',
@@ -294,10 +276,6 @@ export const useProgressStore = create<ProgressState>()(
 
       setLastVisitedSubject: (subjectId) => set({ lastVisitedSubject: subjectId }),
 
-      setTTSSettings: (settings) => set((state) => ({
-        ttsSettings: { ...state.ttsSettings, ...settings },
-      })),
-
       setFontSize: (size) => set({ fontSize: size }),
 
       setTheme: (theme) => set({ theme }),
@@ -321,7 +299,6 @@ export const useProgressStore = create<ProgressState>()(
           hintsUsed: state.hintsUsed,
           timeSpent: state.timeSpent,
           totalStudyTime: state.totalStudyTime,
-          ttsSettings: state.ttsSettings,
           fontSize: state.fontSize,
           theme: state.theme,
           dailyGoal: state.dailyGoal,
@@ -356,13 +333,6 @@ export const useProgressStore = create<ProgressState>()(
             hintsUsed: data.hintsUsed || {},
             timeSpent: data.timeSpent || {},
             totalStudyTime: data.totalStudyTime || 0,
-            ttsSettings: data.ttsSettings || {
-              voiceURI: null,
-              rate: 0.9,
-              pitch: 1.0,
-              volume: 1.0,
-              lang: 'hy-AM',
-            },
             fontSize: data.fontSize || 'medium',
             theme: data.theme || 'auto',
             dailyGoal: data.dailyGoal || 3,
@@ -392,13 +362,6 @@ export const useProgressStore = create<ProgressState>()(
         timeSpent: {},
         totalStudyTime: 0,
         lastVisitedSubject: undefined,
-        ttsSettings: {
-          voiceURI: null,
-          rate: 0.9,
-          pitch: 1.0,
-          volume: 1.0,
-          lang: 'hy-AM',
-        },
         fontSize: 'medium',
         theme: 'auto',
         userId: '',
@@ -448,7 +411,6 @@ export const useProgressStore = create<ProgressState>()(
         timeSpent: state.timeSpent,
         lastVisitedSubject: state.lastVisitedSubject,
         totalStudyTime: state.totalStudyTime,
-        ttsSettings: state.ttsSettings,
         fontSize: state.fontSize,
         theme: state.theme,
         userId: state.userId,
