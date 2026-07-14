@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Armenian } from "next/font/google";
 import "./globals.css";
-import { Toaster } from "@/components/ui/toaster";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -20,39 +19,9 @@ const notoArmenian = Noto_Sans_Armenian({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "AWESchool - Կրթական Հարթակ",
-  description: "AWESchool - Ինտերակտիվ կրթական հարթակ 200+ առարկաներով և QR կոդով տվյալների փոխանցմամբ",
-  keywords: ["AWESchool", "կրթություն", "խաղ", "երեխաներ", "մաթեմատիկա", "ծրագրավորում", "համալսարանական"],
-  authors: [{ name: "AWESchool" }],
-  icons: {
-    icon: "/logo.svg",
-  },
-  openGraph: {
-    title: "Գիտելիքի Աշխարհ",
-    description: "Կրթական խաղ երեխաների համար",
-    siteName: "Գիտելիքի Աշխարհ",
-    type: "website",
-  },
-  manifest: "/manifest.json",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "default",
-    title: "Գիտելիքի Աշխարհ",
-  },
-};
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  maximumScale: 5,
-  userScalable: true,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#7c3aed" },
-    { media: "(prefers-color-scheme: dark)", color: "#5b21b6" },
-  ],
-  viewportFit: "cover",
-};
+
+
 
 export default function RootLayout({
   children,
@@ -72,8 +41,7 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         {children}
-        <Toaster />
-      </body>
+              </body>
     </html>
   );
 }

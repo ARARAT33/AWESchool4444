@@ -11,8 +11,8 @@
  */
 
 import { LANGUAGES, getLanguageByCode, normalizeLangCode } from './languages'
-import { en } from './translations/en'
 import { hy } from './translations/hy'
+import { en } from './translations/en'
 import { ru } from './translations/ru'
 import { es } from './translations/es'
 import { fr } from './translations/fr'
@@ -68,7 +68,7 @@ export type { Language } from './languages'
 // ---------------------------------------------------------------------------
 
 const STATIC_TRANSLATIONS: Record<string, TranslationDict> = {
-  en, hy, ru, es, fr, de,
+  hy, en, ru, es, fr, de,
   it, pt, zh, ja, ko, ar, tr, fa, hi, ur, bn,
   id, ms, th, vi, pl, uk, nl, sv, no, da, fi,
   cs, sk, hu, ro, bg, el, he, ka,
@@ -98,11 +98,6 @@ export function getTranslations(lang: string): TranslationDict {
 
 const fallbackCache = new Map<string, TranslationDict>()
 
-/**
- * Get or create a reactive fallback translations object for a language.
- * This proxy ensures that any access to a key triggers async translation
- * if needed, and the cache is updated in real-time.
- */
 function makeFallback(lang: string): TranslationDict {
   let d = fallbackCache.get(lang)
   if (!d) {
@@ -110,14 +105,6 @@ function makeFallback(lang: string): TranslationDict {
     fallbackCache.set(lang, d)
   }
   return d
-}
-
-/**
- * Refresh the fallback cache for a language with newly translated values.
- * This is called by subscribeToTranslations when new translations arrive.
- */
-export function refreshFallbackCache(lang: string, newDict: TranslationDict): void {
-  fallbackCache.set(lang, newDict)
 }
 
 // ---------------------------------------------------------------------------
@@ -128,7 +115,7 @@ export function refreshFallbackCache(lang: string, newDict: TranslationDict): vo
  * Translate a UI key into the given language. Falls back to English, then
  * to the key itself.
  */
-export function t(key: string, lang: string = 'en'): string {
+export function t(key: string, lang: string = 'hy'): string {
   const code = normalizeLangCode(lang)
   const dict = getTranslations(code)
   return dict[key] || STATIC_TRANSLATIONS.en[key] || STATIC_TRANSLATIONS.hy[key] || key
@@ -162,7 +149,7 @@ export function subscribeToTranslations(
   // the new translations.
   translateMissing(code, dict, (newDict) => {
     if (cancelled) return
-    refreshFallbackCache(code, newDict)
+    fallbackCache.set(code, newDict)
     onUpdate(newDict)
   })
 

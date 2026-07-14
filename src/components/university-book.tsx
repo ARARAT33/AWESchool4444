@@ -60,103 +60,85 @@ function generateBookChapters(subject: Subject, tText: (t: string) => string): B
   const chapters: BookChapter[] = []
   const lessons = subject.lessons || []
   
-  const totalChapters = 10
-  const lessonsPerChapter = Math.max(1, Math.ceil(lessons.length / totalChapters))
+  if (lessons.length === 0) return []
+
+  const totalChapters = Math.min(10, Math.ceil(lessons.length / 2))
+  const lessonsPerChapter = Math.ceil(lessons.length / totalChapters)
 
   for (let ch = 0; ch < totalChapters; ch++) {
     const chapterLessons = lessons.slice(ch * lessonsPerChapter, (ch + 1) * lessonsPerChapter)
-    if (chapterLessons.length === 0 && ch > 0) break
+    if (chapterLessons.length === 0) break
 
-    const chapterTitle = chapterLessons[0] 
-      ? `${chapterLessons[0].title.split(' ')[0]} ` + tText('Գիտություն և Բարձրագույն Հետազոտություն')
-      : `${subject.name} — ` + tText('Գլուխ') + ` ${ch + 1}`
+    const chapterTitle = "Գլուխ " + (ch + 1) + ": " + chapterLessons[0].title
 
     const pages: BookPage[] = []
+    let pageNum = 1
 
-    for (let p = 0; p < 12; p++) {
-      const lessonForPage = chapterLessons[p % Math.max(1, chapterLessons.length)] || lessons[0];
-      const sectionHeading = lessonForPage?.title || subject.name;
+    chapterLessons.forEach((lesson) => {
+      if (!lesson.content) return
       
-      const content: string[] = [
-        `${sectionHeading}: ` + tText('Ֆունդամենտալ Անալիզ և Համապարփակ Տեսություն - Մակարդակ') + ` ${p + 1}`,
-        tText('Այս բարդացված գլուխը ուսումնասիրում է') + ` ${subject.name} ` + tText('առարկայի խորքային և ամենավիճահարույց պարադիգմները, որոնք հանդիսանում են միջազգային ակադեմիական և գիտական հանրության ժամանակակից քննարկումների առանցքը:'),
-        tText('Մենք դիտարկում ենք ոչ միայն զուտ էմպիրիկ տվյալների վերլուծությունը, այլև մետատեսական հիմնախնդիրները, հայեցակարգային բացերը և պարադոքսները, որոնք թելադրում են') + ` ${sectionHeading}-` + tText('ի զարգացման անկանխատեսելի հետագիծը վերջին տասնամյակներում:'),
-        tText('Բարդագույն մաթեմատիկական, վիճակագրական, տրամաբանական և քվանտային մոդելավորման միջոցով աշխարհի առաջատար մասնագետները կարողանում են մեկուսացնել խիստ անկախ փոփոխականները, նվազեցնել էնտրոպիան և ճշգրտորեն գնահատել համակարգի ընդհանուր վարքագիծը խիստ միկրո և մակրո մակարդակներում:'),
-        tText('Գործնական և արդյունաբերական աննախադեպ կիրառություններում (ինչպես օրինակ՝ նեյրոնային գլոբալ ցանցերի օպտիմիզացիան, բարդագույն մոլեկուլային ու կենսաբանական սինթեզը կամ մակրոտնտեսական գլոբալ ճգնաժամերի կանխատեսումները) այս հզոր ֆորմալիզմը թույլ է տալիս գտնել էլեգանտ և օպտիմալ լուծումներ, որոնք նախկինում համարվում էին անհնարին և գիտաֆանտաստիկայի ժանրից:'),
-        tText('Վերջին հետազոտությունները ցույց են տալիս, որ այս ուղղության զարգացումը կարող է հանգեցնել տեխնոլոգիական սինգուլյարության՝ ամբողջովին փոխելով մարդկության կյանքի որակը և գոյատևման հնարավորությունները ապագայում:')
-      ];
-
-      const keyPoints: string[] = [
-        `${sectionHeading} ` + tText('ի էպիստեմոլոգիական և օնթոլոգիական հիմքերը'),
-        tText('Բազմաչափ կոմպլեքս համակարգերի դինամիկ մոդելավորում'),
-        tText('Ոչ գծային դինամիկա, ֆրակտալներ և քաոսի տեսություն'),
-        tText('Բարձրագույն մաթեմատիկական ապարատի կիրառություն դիսկրետ խնդիրներում'),
-        tText('Քվանտային էֆեկտների ազդեցությունը մակրոհամակարգերի վրա')
-      ];
-
-      const formulas: string[] = [
-        `f(x) = \\int_{-\\infty}^{\\infty} e^{-st} \\phi(t) \\, dt \\approx \\sum_{n=0}^{N} c_n P_n(x)`,
-        `\\nabla \\times \\mathbf{E} = -\\frac{\\partial \\mathbf{B}}{\\partial t} \\implies \\nabla^2 \\mathbf{E} = \\mu_0 \\epsilon_0 \\frac{\\partial^2 \\mathbf{E}}{\\partial t^2}`,
-        `S = -k_B \\sum_{i} P_i \\ln P_i`,
-        `\\hat{H}\\Psi = i\\hbar\\frac{\\partial\\Psi}{\\partial t}`
-      ];
-
+      const contentIntro = lesson.content.intro ? [lesson.content.intro] : []
+      const keyPoints = lesson.content.keyTerms?.map(kt => kt.term + ": " + kt.definition) || []
+      
       pages.push({
-        number: p + 1,
-        title: tText('Էջ') + ` ${p + 1}: ${sectionHeading} ` + tText('ի Խորացված Դիտարկում'),
-        content,
-        keyPoints,
-        formulas: p % 2 === 0 ? formulas : undefined
+        number: pageNum++,
+        title: lesson.title,
+        content: [
+          ...contentIntro,
+          lesson.content.summary || '',
+          lesson.content.funFact || '',
+          lesson.content.realLifeExample || ''
+        ].filter(Boolean),
+        keyPoints: keyPoints.slice(0, 5),
+        examples: lesson.content.exercises || []
+      })
+
+      lesson.content.sections.forEach(section => {
+        pages.push({
+          number: pageNum++,
+          title: section.heading,
+          content: [section.body],
+          keyPoints: section.keyPoints || [],
+          examples: section.example ? [section.example] : []
+        })
+      })
+    })
+
+    const testQuestions: BookTest['questions'] = []
+    chapterLessons.forEach(lesson => {
+      if (lesson.quiz) {
+        lesson.quiz.forEach(q => {
+          testQuestions.push({
+            question: q.question,
+            options: q.options,
+            correctAnswer: q.correctAnswer,
+            explanation: q.explanation || '',
+            difficulty: 'advanced'
+          })
+        })
+      }
+    })
+
+    if (testQuestions.length === 0) {
+      testQuestions.push({
+        question: "Ի՞նչ է հիմնականում ուսումնասիրում «" + chapterTitle + "» բաժինը։",
+        options: [chapterLessons[0]?.title || '', 'Անհայտ', 'Սխալ տարբերակ', 'Ոչ մեկը'],
+        correctAnswer: 0,
+        explanation: 'Այն ուսումնասիրում է նշված թեման բարձրագույն մակարդակով։',
+        difficulty: 'advanced'
       })
     }
 
-    const test: BookTest = {
-      passThreshold: 75, // 75% for extra challenge
-      questions: [
-        {
-          question: tText('Ո՞ր պնդումն է լավագույնս նկարագրում') + ` ${subject.name} ` + tText('ի ժամանակակից ակադեմիական պարադիգմի բարդությունը:'),
-          options: [
-            tText('Այն հիմնված է կոմպլեքս համակարգերի վերլուծության, ոչ գծային դինամիկայի և մետատեսական մոդելների վրա:'),
-            tText('Այն բացառապես հրաժարվում է բարձրագույն մաթեմատիկական ապարատից հօգուտ պարզ տրամաբանության:'),
-            tText('Այն վերաբերում է միայն էմպիրիկ դիտարկումներին՝ ամբողջովին անտեսելով տեսական հենքը:'),
-            tText('Այն սահմանափակվում է միայն սկզբնական, դարերով հայտնի հասկացություններով և չի զարգանում:')
-          ],
-          correctAnswer: 0,
-          explanation: tText('Ակադեմիական բարձրագույն մակարդակում այն պահանջում է խորը անալիզ, ոչ գծային մոդելավորում և բազմաչափ վերլուծություն:'),
-          difficulty: 'advanced'
-        },
-        {
-          question: tText('Ինչպե՞ս է մետատեսական անալիզը և անկախ փոփոխականների մեկուսացումը օգնում') + ` ${subject.name} ` + tText('ի ուսումնասիրության մեջ:'),
-          options: [
-            tText('Այն ժամանակի անիմաստ վատնում է և չի տալիս ոչ մի գործնական արդյունք:'),
-            tText('Թույլ է տալիս ճշգրտորեն գնահատել համակարգի ընդհանուր և անկանխատեսելի վարքագիծը միկրո և մակրո մակարդակներում:'),
-            tText('Այն պարզեցնում է ցանկացած գլոբալ խնդիր մինչև առաջին դասարանի տարրական թվաբանական գործողություններ:'),
-            tText('Ամբողջովին կանգնեցնում է հետազոտությունը իր անհաղթահարելի բարդության պատճառով:')
-          ],
-          correctAnswer: 1,
-          explanation: tText('Մետատեսական մոտեցումը ապահովում է համապարփակ և հզոր հայացք համակարգին, թույլ տալով հասկանալ դրա ներքին, թաքնված դինամիկան:'),
-          difficulty: 'advanced'
-        },
-        {
-          question: tText('Ի՞նչ կարող է լինել') + ` ${subject.name} ` + tText('ի ոլորտում նորագույն տեխնոլոգիաների կիրառման վերջնական արդյունքներից մեկը:'),
-          options: [
-            tText('Տեխնոլոգիական լճացում և գիտելիքի կորուստ'),
-            tText('Տեխնոլոգիական սինգուլյարություն և կյանքի որակի ամբողջական փոխակերպում'),
-            tText('Ոլորտի ամբողջական անտեսում արդյունաբերության կողմից'),
-            tText('Վերադարձ դեպի միջնադարյան մեթոդներ'),
-          ],
-          correctAnswer: 1,
-          explanation: tText('Տեքստում նշվում է, որ վերջին հետազոտությունների զարգացումը կարող է հանգեցնել տեխնոլոգիական սինգուլյարության և էապես բարձրացնել կյանքի որակը:'),
-          difficulty: 'advanced'
-        }
-      ]
-    }
+    const shuffledQuestions = testQuestions.sort(() => 0.5 - Math.random()).slice(0, 5)
 
     chapters.push({
       number: ch + 1,
       title: chapterTitle,
       pages,
-      test
+      test: {
+        questions: shuffledQuestions,
+        passThreshold: Math.max(1, Math.floor(shuffledQuestions.length * 0.51))
+      }
     })
   }
 
@@ -178,15 +160,16 @@ export function UniversityBook({ subject, onBack, onComplete }: UniversityBookPr
   const [testResult, setTestResult] = useState<{ passed: boolean; score: number } | null>(null)
   const [bookmarked, setBookmarked] = useState(false)
 
+  useEffect(() => {
+    addRecentlyViewed(`uni-${subject.id}`)
+  }, [subject.id, addRecentlyViewed])
+
+  if (!chapters || chapters.length === 0) return <div>Դասեր չեն գտնվել</div>;
   const chapter = chapters[currentChapter]
   const page = chapter.pages[currentPage]
   const totalPages = chapter.pages.length
   const totalChapters = chapters.length
   const totalBookPages = chapters.reduce((sum, ch) => sum + ch.pages.length, 0)
-
-  useEffect(() => {
-    addRecentlyViewed(`uni-${subject.id}`)
-  }, [subject.id, addRecentlyViewed])
 
   const handleNextPage = () => {
     if (currentPage < totalPages - 1) {

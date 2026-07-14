@@ -27,8 +27,6 @@ interface SubjectDef {
 
 function generateSubjectBatch(category: Subject['category'], defs: SubjectDef[]): Subject[] {
   return defs.map(def => {
-    // Օգտագործել 'math' որպես ֆոլբեք թեմաներ (քանի որ նոր առարկաները չունեն հատուկ թեմաներ)
-    const fallbackKey = category === 'computer' ? 'programming' : category === 'art' ? 'graphic-design' : 'math'
     return {
       id: def.id,
       name: def.name,
@@ -39,7 +37,7 @@ function generateSubjectBatch(category: Subject['category'], defs: SubjectDef[])
       tags: def.tags,
       difficulty: 'mixed' as const,
       lessons: enhanceLessons(
-        generateAdditionalLessons(fallbackKey, def.name, 0, 75),
+        generateAdditionalLessons(def.id, def.name, 0, 5),
         category === 'computer' ? 'computer' : category === 'art' ? 'computer' : 'core'
       ),
     }
@@ -47,7 +45,7 @@ function generateSubjectBatch(category: Subject['category'], defs: SubjectDef[])
 }
 
 // Հիմնական առարկաներ + գեներացված հավելյալ դասեր
-export const subjects: Subject[] = [
+const rawSubjects: Subject[] = [
   // === Հիմնական առարկաներ ===
   {
     id: 'math',
@@ -58,7 +56,7 @@ export const subjects: Subject[] = [
     category: 'core',
     tags: ['թվեր', 'երկրաչափություն', 'ալգեբրա'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...mathLessons, ...generateAdditionalLessons('math', 'Մաթեմատիկա', mathLessons.length, 75)], 'core')
+    lessons: enhanceLessons([...mathLessons, ...generateAdditionalLessons('math', 'Մաթեմատիկա', mathLessons.length, 5)], 'core')
   },
   {
     id: 'geography',
@@ -69,7 +67,7 @@ export const subjects: Subject[] = [
     category: 'core',
     tags: ['երկրներ', 'մայրցամախներ', 'կլիմա'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...geographyLessons, ...generateAdditionalLessons('geography', 'Աշխարհագրություն', geographyLessons.length, 75)], 'core')
+    lessons: enhanceLessons([...geographyLessons, ...generateAdditionalLessons('geography', 'Աշխարհագրություն', geographyLessons.length, 5)], 'core')
   },
   {
     id: 'physics',
@@ -80,7 +78,7 @@ export const subjects: Subject[] = [
     category: 'core',
     tags: ['շարժում', 'էներգիա', 'լույս'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...physicsLessons, ...generateAdditionalLessons('physics', 'Ֆիզիկա', physicsLessons.length, 75)], 'core')
+    lessons: enhanceLessons([...physicsLessons, ...generateAdditionalLessons('physics', 'Ֆիզիկա', physicsLessons.length, 5)], 'core')
   },
 
   // === Գիտություններ ===
@@ -93,7 +91,7 @@ export const subjects: Subject[] = [
     category: 'science',
     tags: ['նյութեր', 'ռեակցիաներ', 'ատոմներ'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...chemistryLessons, ...generateAdditionalLessons('chemistry', 'Քիմիա', chemistryLessons.length, 75)], 'science')
+    lessons: enhanceLessons([...chemistryLessons, ...generateAdditionalLessons('chemistry', 'Քիմիա', chemistryLessons.length, 5)], 'science')
   },
   {
     id: 'biology',
@@ -104,7 +102,7 @@ export const subjects: Subject[] = [
     category: 'science',
     tags: ['բջիջ', 'էվոլյուցիա', 'էկոհամակարգ'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...biologyLessons, ...generateAdditionalLessons('biology', 'Կենսաբանություն', biologyLessons.length, 75)], 'science')
+    lessons: enhanceLessons([...biologyLessons, ...generateAdditionalLessons('biology', 'Կենսաբանություն', biologyLessons.length, 5)], 'science')
   },
   {
     id: 'astronomy',
@@ -115,7 +113,7 @@ export const subjects: Subject[] = [
     category: 'science',
     tags: ['տիեզերք', 'աստղեր', 'մոլորակներ'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...astronomyLessons, ...generateAdditionalLessons('astronomy', 'Աստղագիտություն', astronomyLessons.length, 75)], 'science')
+    lessons: enhanceLessons([...astronomyLessons, ...generateAdditionalLessons('astronomy', 'Աստղագիտություն', astronomyLessons.length, 5)], 'science')
   },
 
   // === Հումանիտար առարկաներ ===
@@ -128,7 +126,7 @@ export const subjects: Subject[] = [
     category: 'language',
     tags: ['Հայաստան', 'հին աշխարհ', 'միջին դարեր'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...historyLessons, ...generateAdditionalLessons('history', 'Պատմություն', historyLessons.length, 75)], 'language')
+    lessons: enhanceLessons([...historyLessons, ...generateAdditionalLessons('history', 'Պատմություն', historyLessons.length, 5)], 'language')
   },
   {
     id: 'english',
@@ -139,7 +137,7 @@ export const subjects: Subject[] = [
     category: 'language',
     tags: ['այբուբեն', 'գրամատիկա', 'բառապաշար'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...englishLessons, ...generateAdditionalLessons('english', 'Անգլերեն', englishLessons.length, 75)], 'language')
+    lessons: enhanceLessons([...englishLessons, ...generateAdditionalLessons('english', 'Անգլերեն', englishLessons.length, 5)], 'language')
   },
 
   // === Համակարգչային մասնագիտություններ ===
@@ -152,7 +150,7 @@ export const subjects: Subject[] = [
     category: 'computer',
     tags: ['Python', 'JavaScript', 'ալգորիթմներ'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...programmingLessons, ...generateAdditionalLessons('programming', 'Ծրագրավորում', programmingLessons.length, 75)], 'computer')
+    lessons: enhanceLessons([...programmingLessons, ...generateAdditionalLessons('programming', 'Ծրագրավորում', programmingLessons.length, 5)], 'computer')
   },
   {
     id: 'web-design',
@@ -163,7 +161,7 @@ export const subjects: Subject[] = [
     category: 'computer',
     tags: ['HTML', 'CSS', 'JavaScript'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...webDesignLessons, ...generateAdditionalLessons('web-design', 'Վեբ Դիզայն', webDesignLessons.length, 75)], 'computer')
+    lessons: enhanceLessons([...webDesignLessons, ...generateAdditionalLessons('web-design', 'Վեբ Դիզայն', webDesignLessons.length, 5)], 'computer')
   },
   {
     id: 'graphic-design',
@@ -174,7 +172,7 @@ export const subjects: Subject[] = [
     category: 'computer',
     tags: ['գույներ', 'տիպոգրաֆիկա', 'լոգո'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...graphicDesignLessons, ...generateAdditionalLessons('graphic-design', 'Գրաֆիկական Դիզայն', graphicDesignLessons.length, 75)], 'computer')
+    lessons: enhanceLessons([...graphicDesignLessons, ...generateAdditionalLessons('graphic-design', 'Գրաֆիկական Դիզայն', graphicDesignLessons.length, 5)], 'computer')
   },
   {
     id: 'database',
@@ -185,7 +183,7 @@ export const subjects: Subject[] = [
     category: 'computer',
     tags: ['SQL', 'աղյուսակներ', 'տվյալներ'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...databaseLessons, ...generateAdditionalLessons('database', 'Տվյալների Բազա', databaseLessons.length, 75)], 'computer')
+    lessons: enhanceLessons([...databaseLessons, ...generateAdditionalLessons('database', 'Տվյալների Բազա', databaseLessons.length, 5)], 'computer')
   },
   {
     id: 'networks',
@@ -196,7 +194,7 @@ export const subjects: Subject[] = [
     category: 'computer',
     tags: ['ինտերնետ', 'անվտանգություն', 'ցանցեր'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...networkLessons, ...generateAdditionalLessons('networks', 'Ցանցեր և Անվտանգություն', networkLessons.length, 75)], 'computer')
+    lessons: enhanceLessons([...networkLessons, ...generateAdditionalLessons('networks', 'Ցանցեր և Անվտանգություն', networkLessons.length, 5)], 'computer')
   },
   {
     id: 'ai',
@@ -207,7 +205,7 @@ export const subjects: Subject[] = [
     category: 'computer',
     tags: ['AI', 'ML', 'նեյրոնային ցանցեր'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...aiLessons, ...generateAdditionalLessons('ai', 'Արհեստական Բանականություն', aiLessons.length, 75)], 'computer')
+    lessons: enhanceLessons([...aiLessons, ...generateAdditionalLessons('ai', 'Արհեստական Բանականություն', aiLessons.length, 5)], 'computer')
   },
 
   // === Առաջադեմ տեխնոլոգիաներ ===
@@ -220,7 +218,7 @@ export const subjects: Subject[] = [
     category: 'advanced',
     tags: ['Arduino', 'LEGO', 'սենսորներ'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...roboticsLessons, ...generateAdditionalLessons('robotics', 'Ռոբոտատեխնիկա', roboticsLessons.length, 75)], 'computer')
+    lessons: enhanceLessons([...roboticsLessons, ...generateAdditionalLessons('robotics', 'Ռոբոտատեխնիկա', roboticsLessons.length, 5)], 'computer')
   },
   {
     id: 'logic',
@@ -231,7 +229,7 @@ export const subjects: Subject[] = [
     category: 'advanced',
     tags: ['տրամաբանություն', 'ալգորիթմներ', 'մտածողություն'],
     difficulty: 'mixed',
-    lessons: enhanceLessons([...logicLessons, ...generateAdditionalLessons('logic', 'Տրամաբանություն', logicLessons.length, 75)], 'computer')
+    lessons: enhanceLessons([...logicLessons, ...generateAdditionalLessons('logic', 'Տրամաբանություն', logicLessons.length, 5)], 'computer')
   },
 
   // === ԲԻԶՆԵՍ ԵՎ ԷԿՈՆՈՄԻԿԱ ===
@@ -455,6 +453,32 @@ export const subjects: Subject[] = [
     { id: 'brain-teasers', name: 'Ուղեղի մարզում', icon: '🧠', desc: 'Ուղեղի զարգացման խաղեր', color: 'from-indigo-400 to-purple-600', tags: ['ուղեղ', 'մարզում'] },
   ]),
 ]
+
+// Դասերի և առարկաների կրկնության բացառման սանիտիզացիա
+const seenSubjectIds = new Set<string>()
+const uniqueSubjects: Subject[] = []
+
+rawSubjects.forEach(subject => {
+  if (seenSubjectIds.has(subject.id)) return
+  seenSubjectIds.add(subject.id)
+
+  const seenLessonIds = new Set<string>()
+  const seenLessonTitles = new Set<string>()
+  const uniqueLessons: Lesson[] = []
+
+  subject.lessons.forEach(lesson => {
+    const titleKey = lesson.title.toLowerCase().trim()
+    if (seenLessonIds.has(lesson.id) || seenLessonTitles.has(titleKey)) return
+    seenLessonIds.add(lesson.id)
+    seenLessonTitles.add(titleKey)
+    uniqueLessons.push(lesson)
+  })
+
+  subject.lessons = uniqueLessons
+  uniqueSubjects.push(subject)
+})
+
+export const subjects: Subject[] = uniqueSubjects
 
 export function getSubject(id: string): Subject | undefined {
   return subjects.find(s => s.id === id)
