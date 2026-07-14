@@ -1,0 +1,10 @@
+```
+# Compressed files
+*.zip
+
+# Dependencies
+node_modules/
+
+# Editors
+.vscode/
+```
