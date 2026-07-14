@@ -90,10 +90,25 @@ export function GamesPage({ onBack, onPlay, subjectId }: GamesPageProps) {
 function getGameConfig(subject: any) {
   if (!subject) return { gameType: 'speller' as const, questions: [] }
 
-  if (subject.category === 'science' || subject.id === 'math' || subject.id === 'physics' || subject.id === 'chemistry' || subject.id === 'astronomy') {
-    let qList = []
+  // Օգնող ֆունկցիա զանգվածը խառնելու համար
+  const shuffleArray = (arr: any[]) => {
+    return [...arr].sort(() => Math.random() - 0.5)
+  }
+
+  // 1. ՍՊՐԻՆՏ ԽԱՂ (Գիտությունների և Մաթեմատիկայի համար)
+  if (
+    subject.category === 'science' || 
+    subject.id === 'math' || 
+    subject.id === 'physics' || 
+    subject.id === 'chemistry' || 
+    subject.id === 'astronomy' || 
+    subject.id === 'medicine' ||
+    subject.id === 'anatomy' ||
+    subject.id === 'biology'
+  ) {
+    let staticQuestions = []
     if (subject.id === 'math') {
-      qList = [
+      staticQuestions = [
         { question: "Լուծիր՝ 7 × 8 + 15", options: ["71", "61", "56", "68"], correctAnswer: 0, explanation: "7 × 8 = 56, 56 + 15 = 71" },
         { question: "Գտիր x-ը. 3x - 9 = 12", options: ["5", "7", "6", "8"], correctAnswer: 1, explanation: "3x = 21 => x = 7" },
         { question: "Որքա՞ն է 200-ի 15%-ը", options: ["20", "25", "30", "40"], correctAnswer: 2, explanation: "200 × 0.15 = 30" },
@@ -101,7 +116,7 @@ function getGameConfig(subject: any) {
         { question: "Հաշվիր՝ 2^5", options: ["10", "16", "32", "64"], correctAnswer: 2, explanation: "2 × 2 × 2 × 2 × 2 = 32" }
       ]
     } else if (subject.id === 'physics') {
-      qList = [
+      staticQuestions = [
         { question: "F = m × a. Եթե m = 6 կգ, a = 5 մ/վ², գտիր ուժը (F)", options: ["11 Ն", "30 Ն", "1.2 Ն", "25 Ն"], correctAnswer: 1, explanation: "F = 6 × 5 = 30 Ն" },
         { question: "Ո՞րն է լույսի արագությունը վակուումում", options: ["~300,000 կմ/վ", "~3,000 կմ/վ", "~30,000 կմ/վ", "~300,000 մ/վ"], correctAnswer: 0, explanation: "Լույսի արագությունը վակուումում մոտավորապես 300,000 կմ/վ է:" },
         { question: "U = I × R (Օհմի օրենք)։ Եթե U = 12Վ, R = 4 Օհմ, գտիր I-ն", options: ["48 Ա", "16 Ա", "3 Ա", "8 Ա"], correctAnswer: 2, explanation: "I = U / R = 12 / 4 = 3 Ա" },
@@ -109,7 +124,7 @@ function getGameConfig(subject: any) {
         { question: "Ո՞րն է աշխատանքի չափման միավորը ՄՀ-ում", options: ["Վատտ", "Նյուտոն", "Ջոուլ", "Պասկալ"], correctAnswer: 2, explanation: "Աշխատանքի և էներգիայի չափման միավորը Ջոուլն է (Ջ):" }
       ]
     } else if (subject.id === 'chemistry') {
-      qList = [
+      staticQuestions = [
         { question: "Ո՞րն է ջրի քիմիական բանաձևը", options: ["CO2", "H2O", "NaCl", "H2SO4"], correctAnswer: 1, explanation: "Ջրի քիմիական բանաձևն է H2O:" },
         { question: "Ո՞րն է թթվածնի քիմիական նշանը պարբերական աղյուսակում", options: ["O", "Ox", "T", "C"], correctAnswer: 0, explanation: "Թթվածնի նշանն է O:" },
         { question: "Ի՞նչ է NaCl-ը", options: ["Շաքար", "Կերակրի աղ", "Սոդա", "Թթու"], correctAnswer: 1, explanation: "NaCl-ը նատրիումի քլորիդն է՝ կերակրի սովորական աղը:" },
@@ -117,7 +132,7 @@ function getGameConfig(subject: any) {
         { question: "Ի՞նչ ռեակցիա է տեղի ունենում թթվի և հիմքի փոխազդեցությունից", options: ["Օքսիդացում", "Չեզոքացում", "Քայքայում", "Միացում"], correctAnswer: 1, explanation: "Թթվի և հիմքի փոխազդեցությունից առաջանում է աղ և ջուր, որը կոչվում է չեզոքացում:" }
       ]
     } else {
-      qList = [
+      staticQuestions = [
         { question: "Ո՞րն է Արեգակնային համակարգի ամենամեծ մոլորակը", options: ["Սատուրն", "Յուպիտեր", "Երկիր", "Նեպտուն"], correctAnswer: 1, explanation: "Յուպիտերը հանդիսանում է Արեգակնային համակարգի ամենամեծ մոլորակը:" },
         { question: "Ո՞ր մոլորակն է հայտնի որպես «Կարմիր մոլորակ»", options: ["Վեներա", "Մերկուրի", "Մարս", "Յուպիտեր"], correctAnswer: 2, explanation: "Մարսն ունի կարմրավուն երանգ երկաթի օքսիդի պատճառով:" },
         { question: "Ի՞նչ է Արեգակը իր բնույթով", options: ["Աստղ", "Մոլորակ", "Աստղակերպ", "Գալակտիկա"], correctAnswer: 0, explanation: "Արեգակը G դասի դեղին թզուկ աստղ է:" },
@@ -125,18 +140,43 @@ function getGameConfig(subject: any) {
         { question: "Ի՞նչ գալակտիկայում է գտնվում մեր մոլորակը", options: ["Անդրոմեդա", "Ծիր Կատին", "Մագելանի ամպ", "Սոմբրերո"], correctAnswer: 1, explanation: "Մեր Արեգակնային համակարգը գտնվում է Ծիր Կատին (Milky Way) գալակտիկայում:" }
       ]
     }
-    return { gameType: 'sprint' as const, questions: qList }
+
+    // Դինամիկ հավաքագրում դասագրքից
+    let harvestedQuestions: any[] = []
+    if (subject.lessons) {
+      subject.lessons.forEach((lesson: any) => {
+        if (lesson.quiz && Array.isArray(lesson.quiz)) {
+          lesson.quiz.forEach((q: any) => {
+            harvestedQuestions.push({
+              question: q.question,
+              options: q.options,
+              correctAnswer: q.correctAnswer,
+              explanation: q.explanation || `Ճիշտ պատասխանն է՝ ${q.options[q.correctAnswer]}`
+            })
+          })
+        }
+      })
+    }
+
+    // Միավորում և խառնում ենք հարցերը (վերցնում ենք 12 հարց)
+    const combined = [...staticQuestions, ...harvestedQuestions]
+    const finalQuestions = shuffleArray(combined).slice(0, 12)
+
+    return { gameType: 'sprint' as const, questions: finalQuestions }
   }
 
-  if (subject.category === 'computer') {
+  // 2. ԿՈԴԻ ՓՐԿԻՉ (ՏՏ և Ծրագրավորման համար)
+  if (subject.category === 'computer' || subject.id === 'robotics' || subject.id === 'logic') {
     let qList = []
-    if (subject.id === 'programming') {
+    if (subject.id === 'programming' || subject.id === 'python') {
       qList = [
-        { question: "Լրացրու Python ֆունկցիայի սահմանումը.", code: "____ calculate_area(width, height):\n    return width * height", options: ["function", "def", "func", "define"], correctAnswer: 1, explanation: "Python-ում ֆունկցիաները սահմանվում են def-ով:" },
+        { question: "Լրացրու Python ֆունկցիայի սահմանումը.", code: "____ calculate_area(width, height):\n    return width * height", options: ["function", "def", "func", "define"], correctAnswer: 1, explanation: "Python-ում ֆունկցիաները սահմանվում են def բանալի բառով:" },
         { question: "Ինչպե՞ս ենք ստեղծում հաստատուն JavaScript-ում.", code: "____ PI = 3.14159;", options: ["var", "let", "const", "immutable"], correctAnswer: 2, explanation: "const բանալի բառով հայտարարված փոփոխականները հաստատուն են:" },
         { question: "Լրացրու Python ցիկլը 0-ից 4 թվերը տպելու համար.", code: "for i in ____(5):\n    print(i)", options: ["list", "range", "loop", "array"], correctAnswer: 1, explanation: "range(5)-ը գեներացնում է հաջորդականություն 0-ից մինչև 4 թվերով:" },
         { question: "Լրացրու պայմանի ստուգումը JavaScript-ում (մեծ կամ հավասար 18).", code: "if (age ____ 18) {\n    console.log('Չափահաս');\n}", options: ["=", "==", ">=", "=>"], correctAnswer: 2, explanation: ">= օպերատորը ստուգում է մեծ կամ հավասար լինելը:" },
-        { question: "Ինչպե՞ս տպել տեքստ էկրանին Python-ում.", code: "____(\"Բարև Ձեզ\")", options: ["echo", "console.log", "system.out", "print"], correctAnswer: 3, explanation: "Python-ում տեքստ տպելու համար օգտագործվում է print() ֆունկցիան:" }
+        { question: "Ինչպե՞ս տպել տեքստ էկրանին Python-ում.", code: "____(\"Բարև Ձեզ\")", options: ["echo", "console.log", "system.out", "print"], correctAnswer: 3, explanation: "Python-ում տեքստ տպելու համար օգտագործվում է print() ֆունկցիան:" },
+        { question: "Ինչպե՞ս ստուգել զանգվածի երկարությունը JavaScript-ում.", code: "const len = myArray.____;", options: ["size", "count", "length", "dimensions"], correctAnswer: 2, explanation: "JavaScript զանգվածներն ունեն length հատկություն:" },
+        { question: "Ինչպե՞ս ստեղծել դաս (Class) Python-ում.", code: "____ Car:\n    def __init__(self):\n        pass", options: ["struct", "class", "constructor", "object"], correctAnswer: 1, explanation: "Python-ում դասերը ստեղծվում են class բանալի բառով:" }
       ]
     } else if (subject.id === 'database') {
       qList = [
@@ -144,7 +184,14 @@ function getGameConfig(subject: any) {
         { question: "Ավելացրու նոր տող աղյուսակում.", code: "____ INTO users (name, age) VALUES ('Աննա', 20);", options: ["ADD", "UPDATE", "INSERT", "CREATE"], correctAnswer: 2, explanation: "Նոր տվյալներ ավելացնելու համար օգտագործվում է INSERT INTO հրամանը:" },
         { question: "Ֆիլտրիր օգտատերերին ըստ տարիքի.", code: "SELECT * FROM users ____ age > 18;", options: ["HAVING", "WHERE", "WHEN", "FILTER"], correctAnswer: 1, explanation: "WHERE օպերատորն օգտագործվում է տողերը ֆիլտրելու համար:" },
         { question: "Դասավորիր արդյունքները ըստ անվան՝ այբբենական կարգով.", code: "SELECT * FROM users ORDER ____ name ASC;", options: ["BY", "TO", "WITH", "ON"], correctAnswer: 0, explanation: "Տվյալների դասավորման համար օգտագործվում է ORDER BY հրամանը:" },
-        { question: "Փոխիր օգտատիրոջ տարիքը.", code: "UPDATE users ____ age = 21 WHERE id = 1;", options: ["PUT", "SET", "CHANGE", "TO"], correctAnswer: 1, explanation: "UPDATE հրամանի հետ միասին օգտագործվում է SET բանալի բառը:" }
+        { question: "Փոխիր օգտատիրոջ տարիքը.", code: "UPDATE users ____ age = 21 WHERE id = 1;", options: ["PUT", "SET", "CHANGE", "TO"], correctAnswer: 1, explanation: "UPDATE հրամանի հետ միասին օգտագործվում է SET բանալի բառը:" },
+        { question: "Ջնջիր բոլոր օգտատերերին աղյուսակից.", code: "____ FROM users;", options: ["DELETE", "DROP", "REMOVE", "CLEAR"], correctAnswer: 0, explanation: "DELETE FROM հրամանը ջնջում է տողերը աղյուսակից:" }
+      ]
+    } else if (subject.id === 'javascript' || subject.id === 'react') {
+      qList = [
+        { question: "Լրացրու React-ի հուկը (Hook) վիճակ սահմանելու համար.", code: "const [count, setCount] = ____(0);", options: ["useRef", "useState", "useEffect", "useReducer"], correctAnswer: 1, explanation: "useState հուկը React-ում վիճակ (state) ստեղծելու հիմնական գործիքն է:" },
+        { question: "Լրացրու էֆեկտի հուկը React-ում.", code: "____(() => {\n    console.log('Կոմպոնենտը տեղադրվեց');\n}, []);", options: ["useEffect", "useCallback", "useLayoutEffect", "useMemo"], correctAnswer: 0, explanation: "useEffect-ն օգտագործվում է կողմնակի էֆեկտներ (side effects) կառավարելու համար:" },
+        { question: "Ինչպե՞ս արտահանել կոմպոնենտը ES6-ում.", code: "____ default MyComponent;", options: ["export", "import", "require", "module"], correctAnswer: 0, explanation: "ES6 մոդուլներում արտահանման համար օգտագործվում է export բանալի բառը:" }
       ]
     } else {
       qList = [
@@ -152,15 +199,18 @@ function getGameConfig(subject: any) {
         { question: "CSS-ում տարրերի միջև արտաքին հեռավորություն սահմանելը.", code: "div {\n    ____: 20px; /* արտաքին հեռավորություն */\n}", options: ["padding", "margin", "border", "gap"], correctAnswer: 1, explanation: "margin-ը սահմանում է տարրի արտաքին հեռավորությունը:" },
         { question: "CSS Flexbox-ում տարրերը կենտրոնացնել հորիզոնական առանցքով.", code: ".container {\n    display: flex;\n    justify-____: center;\n}", options: ["align", "items", "content", "center"], correctAnswer: 2, explanation: "justify-content: center հրամանը կենտրոնացնում է հորիզոնական:" },
         { question: "Ինչպե՞ս ստեղծել կարևորագույն վերնագիր HTML-ում.", code: "<____>Գլխավոր Վերնագիր</____>", options: ["h1", "title", "head", "header"], correctAnswer: 0, explanation: "<h1> պիտակն օգտագործվում է առաջին կարգի վերնագրի համար:" },
-        { question: "Ինչպե՞ս փոխել տեքստի գույնը CSS-ով.", code: "p {\n    ____: blue;\n}", options: ["text-color", "font-color", "color", "background"], correctAnswer: 2, explanation: "color հատկությունը պատասխանատու է տեքստի գույնի համար:" }
+        { question: "Ինչպե՞ս փոխել տեքստի գույնը CSS-ով.", code: "p {\n    ____: blue;\n}", options: ["text-color", "font-color", "color", "background"], correctAnswer: 2, explanation: "color հատկությունը պատասխանատու է տեքստի գույնի համար:" },
+        { question: "Լրացրու CSS Grid-ի սահմանումը.", code: ".grid-container {\n    display: ____;\n}", options: ["flex", "block", "grid", "inline"], correctAnswer: 2, explanation: "display: grid սահմանում է ցանցային դասավորություն (CSS Grid):" }
       ]
     }
-    return { gameType: 'rescuer' as const, questions: qList }
+
+    return { gameType: 'rescuer' as const, questions: shuffleArray(qList).slice(0, 6) }
   }
 
-  let wordsList = []
+  // 3. ԲԱՌԱԽԱՂ (Այլ բոլոր առարկաների համար՝ Հումանիտար, Բիզնես, Լեզուներ և այլն)
+  let staticWords = []
   if (subject.id === 'geography') {
-    wordsList = [
+    staticWords = [
       { word: "ԵՐԿԻՐ", hint: "Մեր կապույտ մոլորակը, որտեղ մենք բոլորս ապրում ենք:" },
       { word: "ՄԱՅՐՑԱՄԱՔ", hint: "Երկրագնդի ցամաքային խոշոր տարածքներից մեկը (օրինակ՝ Եվրասիա):" },
       { word: "ՔԱՐՏԵԶ", hint: "Երկրի մակերևույթի փոքրացված պատկերը հարթության վրա:" },
@@ -168,15 +218,15 @@ function getGameConfig(subject: any) {
       { word: "ՕՎԿԻԱՆՈՍ", hint: "Երկրի ջրային ոլորտի ամենախոշոր բաղադրիչը:" }
     ]
   } else if (subject.id === 'history') {
-    wordsList = [
+    staticWords = [
       { word: "ՊԱՏՄՈՒԹՅՈՒՆ", hint: "Գիտություն անցյալի դեպքերի և իրադարձությունների մասին:" },
       { word: "ԹԱԳԱՎՈՐ", hint: "Միապետական պետության գլուխը, արքա:" },
-      { word: "ԱՐՑԱԽ", hint: "Պատմական Հայաստանի 10-րդ նահանգը, լեռնային երկիր:" },
+      { word: "ԱՐՑԱԽ", hint: "ՊԱՏՄԱԿԱՆ Հայաստանի 10-րդ նահանգը, լեռնային երկիր:" },
       { word: "ԱՆԻ", hint: "Հայաստանի միջնադարյան մայրաքաղաքը՝ հայտնի որպես 1001 եկեղեցիների քաղաք:" },
       { word: "ՏԻԳՐԱՆ", hint: "Հայոց Մեծն արքա, ում օրոք Հայաստանը դարձավ ծովից ծով պետություն:" }
     ]
   } else if (subject.id === 'english') {
-    wordsList = [
+    staticWords = [
       { word: "SCHOOL", hint: "Անգլերեն բառ, որը նշանակում է «Դպրոց»:" },
       { word: "TEACHER", hint: "Անգլերեն բառ, որը նշանակում է «Ուսուցիչ»:" },
       { word: "LEARN", hint: "Անգլերեն բառ, որը նշանակում է «Սովորել»:" },
@@ -184,7 +234,7 @@ function getGameConfig(subject: any) {
       { word: "FRIEND", hint: "Անգլերեն բառ, որը նշանակում է «Ընկեր»:" }
     ]
   } else if (subject.id === 'biology') {
-    wordsList = [
+    staticWords = [
       { word: "ԲՋԻՋ", hint: "Բոլոր կենդանի օրգանիզմների կառուցվածքային տարրական միավորը:" },
       { word: "ԴՆԹ", hint: "Գենետիկական տեղեկատվություն կրող մոլեկուլը:" },
       { word: "ԿՅԱՆՔ", hint: "Նյութի շարժման բարձրագույն ձևը, օրգանիզմների գոյությունը:" },
@@ -192,7 +242,7 @@ function getGameConfig(subject: any) {
       { word: "ԲՆՈՒԹՅՈՒՆ", hint: "Մեզ շրջապատող նյութական աշխարհը՝ իր ողջ բազմազանությամբ:" }
     ]
   } else {
-    wordsList = [
+    staticWords = [
       { word: "ԳԻՏԵԼԻՔ", hint: "Տեղեկատվության, փաստերի և հմտությունների ամբողջությունը:" },
       { word: "ՈՒՍՈՒՄ", hint: "Սովորելու և գիտելիք ձեռք բերելու գործընթացը:" },
       { word: "ԴԱՍԱՐԱՆ", hint: "Սենյակ դպրոցում, որտեղ անցկացվում են դասերը:" },
@@ -200,7 +250,31 @@ function getGameConfig(subject: any) {
       { word: "ԳՐԻՉ", hint: "Գրելու համար նախատեսված հիմնական գործիքը:" }
     ]
   }
-  return { gameType: 'speller' as const, questions: wordsList }
+
+  // Դինամիկ հավաքագրում դասագրքերի Key Terms-ից (առավելագույն ընդլայնում)
+  let harvestedWords: any[] = []
+  if (subject.lessons) {
+    subject.lessons.forEach((lesson: any) => {
+      if (lesson.content && lesson.content.keyTerms && Array.isArray(lesson.content.keyTerms)) {
+        lesson.content.keyTerms.forEach((kt: any) => {
+          // Ստեղծում ենք միայն տառերով բառեր, առանց բացատների, պարզեցված խաղալու համար
+          const cleanWord = kt.term.toUpperCase().replace(/[^Ա-ՖևA-Z]/g, '')
+          if (cleanWord.length >= 3 && cleanWord.length <= 11) {
+            harvestedWords.push({
+              word: cleanWord,
+              hint: kt.definition
+            })
+          }
+        })
+      }
+    })
+  }
+
+  const combinedWords = [...staticWords, ...harvestedWords]
+  // Վերցնում ենք 8 եզակի բառախաղ ամեն անգամ
+  const finalWords = shuffleArray(combinedWords).slice(0, 8)
+
+  return { gameType: 'speller' as const, questions: finalWords }
 }
 
 interface SpellerGameProps {
