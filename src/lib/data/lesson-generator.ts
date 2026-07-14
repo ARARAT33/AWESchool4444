@@ -1,149 +1,152 @@
+/**
+ * Lesson Generator - Updated with Subject Isolation
+ * 
+ * This generator now uses subject-specific curricula instead of shared THEMES.
+ * Each subject has its own topic database to prevent cross-contamination.
+ */
+
 import { Lesson } from '../types'
+import { generateLessonHash, checkLessonUniqueness } from './lesson-uniqueness-system'
 
-const THEMES = [
-  { title: "Հիմնարար ներածություն և հասկացություններ", subtitle: "Ոլորտի անկյունաքարային գաղափարները" },
-  { title: "Պատմական ակնարկ և զարգացման փուլերը", subtitle: "Ինչպես է ձևավորվել ժամանակակից համակարգը" },
-  { title: "Տեսական հիմքեր և հիմնադրույթներ", subtitle: "Գիտական հիմնավորումներ և տեսություններ" },
-  { title: "Հիմնական գործիքակազմ և մեթոդներ", subtitle: "Ամենօրյա աշխատանքի հիմնական միջոցները" },
-  { title: "Պրակտիկ կիրառություն և օրինակներ", subtitle: "Իրական խնդիրների լուծում գործնականում" },
-  { title: "Հաճախակի հանդիպող սխալներ և լուծումներ", subtitle: "Ինչպես խուսափել ձախողումներից" },
-  { title: "Անվտանգության կանոններ և չափանիշներ", subtitle: "Ռիսկերի կառավարում և պաշտպանություն" },
-  { title: "Էթիկական նորմեր և սկզբունքներ", subtitle: "Պատասխանատվություն և արժեքներ" },
-  { title: "Ժամանակակից տեխնոլոգիաների ազդեցությունը", subtitle: "Նորարարությունների դերը զարգացման մեջ" },
-  { title: "Ապագայի զարգացման հեռանկարները", subtitle: "Կանխատեսումներ և սպասվող միտումներ" },
-  { title: "Կառուցվածքային բաղադրիչներ և փոխազդեցություն", subtitle: "Համակարգի տարրերի վերլուծություն" },
-  { title: "Օպտիմալացում և արդյունավետության բարձրացում", subtitle: "Ինչպես հասնել լավագույն արդյունքի" },
-  { title: "Ռազմավարական պլանավորում և մարտավարություն", subtitle: "Ճիշտ որոշումների կայացման արվեստը" },
-  { title: "Հիմնարար օրենքներ և տեսական կանոններ", subtitle: "Օրենքներ, որոնք չեն փոխվում" },
-  { title: "Հետազոտական մեթոդներ և վերլուծություն", subtitle: "Տվյալների հավաքագրում և գնահատում" },
-  { title: "Գլոբալ միտումներ և միջազգային փորձ", subtitle: "Ինչպես է կիրառվում աշխարհում" },
-  { title: "Կառավարման հիմունքներ և առաջնորդություն", subtitle: "Թիմի և գործընթացների կազմակերպում" },
-  { title: "Որակի վերահսկում և գնահատման համակարգ", subtitle: "Չափանիշների համապատասխանություն" },
-  { title: "Խնդիրների լուծման ալգորիթմներ", subtitle: "Քայլ առ քայլ մոտեցում խնդիրներին" },
-  { title: "Ինտեգրացում այլ ոլորտների հետ", subtitle: "Միջառարկայական կապեր և համագործակցություն" },
-  // 21-40
-  { title: "Միկրոհամակարգեր և դրանց կառուցվածքը", subtitle: "Մանրակրկիտ ուսումնասիրություն" },
-  { title: "Մակրոհամակարգեր և գլոբալ ազդեցություն", subtitle: "Լայնածավալ գործընթացներ" },
-  { title: "Էվոլյուցիոն զարգացում և փոփոխություններ", subtitle: "Դինամիկայի և փոփոխությունների ընթացքը" },
-  { title: "Տվյալների վիզուալիզացիա և պատկերում", subtitle: "Տեղեկատվության ճիշտ ներկայացում" },
-  { title: "Մոդելավորում և սիմուլյացիա", subtitle: "Իրականության վիրտուալ արտացոլում" },
-  { title: "Անալիտիկ մտածողություն և տրամաբանություն", subtitle: "Փաստարկված որոշումների կայացում" },
-  { title: "Ռեսուրսների կառավարում և խնայողություն", subtitle: "Օպտիմալ բաշխում և խնայողություն" },
-  { title: "Ազդեցությունը շրջակա միջավայրի վրա", subtitle: "Էկոլոգիական հարցեր և կայունություն" },
-  { title: "Նորարարական գործիքներ և սարքավորումներ", subtitle: "Ժամանակակից սարքեր և ծրագրեր" },
-  { title: "Ստանդարտացում և լիցենզավորում", subtitle: "Իրավական և որակական նորմեր" },
-  { title: "Հոգեբանական ասպեկտներ և ընկալում", subtitle: "Մարդկային գործոնի դերը ոլորտում" },
-  { title: "Հանրային կապեր և հաղորդակցություն", subtitle: "Ինչպես ճիշտ ներկայացնել գաղափարները" },
-  { title: "Կրթական նշանակություն և ուսուցում", subtitle: "Ինչպես փոխանցել գիտելիքը հաջորդներին" },
-  { title: "Ֆինանսական գնահատում և բյուջետավորում", subtitle: "Ծախսերի և եկամուտների վերլուծություն" },
-  { title: "Ճգնաժամային կառավարում և հաղթահարում", subtitle: "Գործողություններ արտակարգ իրավիճակներում" },
-  { title: "Համեմատական վերլուծություն", subtitle: "Տարբեր մոտեցումների համեմատում" },
-  { title: "Անհատական նախագծերի մշակում", subtitle: "Գաղափարից մինչև իրականացում" },
-  { title: "Թիմային համագործակցության դերը", subtitle: "Սիներգիա և համատեղ աշխատանք" },
-  { title: "Անվտանգության և պաշտպանության ապահովում", subtitle: "Ռիսկերի չեզոքացում" },
-  { title: "Գիտական հայտնագործություններ և ձեռքբերումներ", subtitle: "Հեղափոխական ձեռքբերումներ և պատմություն" },
-  // 41-60
-  { title: "Տեղեկատվական հոսքեր և կառավարում", subtitle: "Ինֆորմացիայի արդյունավետ փոխանակում" },
-  { title: "Սահմանափակումներ և մարտահրավերներ", subtitle: "Խոչընդոտների հայտնաբերում և հաղթահարում" },
-  { title: "Օգտագործողի փորձառություն և էրգոնոմիկա", subtitle: "Հարմարավետության և դիզայնի կապը" },
-  { title: "Ավտոմատացում և ռոբոտացում", subtitle: "Մարդկային աշխատանքի թեթևացում" },
-  { title: "Փորձարարական հետազոտություններ", subtitle: "Լաբորատոր և գործնական փորձեր" },
-  { title: "Հիմնարար աքսիոմներ և թեորեմներ", subtitle: "Անհերքելի ճշմարտություններ" },
-  { title: "Դասակարգում և տիպաբանություն", subtitle: "Համակարգված բաժանում ըստ խմբերի" },
-  { title: "Էներգետիկ արդյունավետություն", subtitle: "Կանաչ տեխնոլոգիաներ և էներգիա" },
-  { title: "Մաթեմատիկական ապարատ և հաշվարկներ", subtitle: "Ճշգրիտ թվային մոդելներ" },
-  { title: "Աստղագիտական և տիեզերական չափումներ", subtitle: "Մեծ մասշտաբների ուսումնասիրություն" },
-  { title: "Քիմիական և ֆիզիկական բնութագրեր", subtitle: "Նյութական հատկությունների վերլուծություն" },
-  { title: "Կենսաբանական համակարգեր և գենետիկա", subtitle: "Կենդանի նյութի կազմակերպումը" },
-  { title: "Լեզվական կառուցվածք և քերականություն", subtitle: "Հաղորդակցման համակարգերի կանոնները" },
-  { title: "Գեղագիտություն և արվեստի փիլիսոփայություն", subtitle: "Գեղեցիկի և արվեստի ընկալումը" },
-  { title: "Իրավական կարգավորումներ և պայմանագրեր", subtitle: "Օրենքի ուժը և պարտավորությունները" },
-  { title: "Հասարակագիտական վերլուծություններ", subtitle: "Սոցիալական երևույթների բացատրություն" },
-  { title: "Պատմական աղբյուրներ և վավերագրեր", subtitle: "Ինչպես ենք ուսումնասիրում անցյալը" },
-  { title: "Աշխարհագրական գոտիներ և կլիմա", subtitle: "Մոլորակի բազմազանության քարտեզագրում" },
-  { title: "Բիզնես մոդելներ և ձեռնարկատիրություն", subtitle: "Ինչպես ստեղծել արժեքավոր բիզնես" },
-  { title: "Մարքեթինգային արշավներ և բրենդավորում", subtitle: "Գրավչության և վստահության ձևավորում" },
-  // 61-80
-  { title: "Հաշվապահական հաշվառում և աուդիտ", subtitle: "Ֆինանսական թափանցիկության ապահովում" },
-  { title: "Ներդրումային ռազմավարություններ", subtitle: "Կապիտալի աճի և կառավարման ուղիները" },
-  { title: "Ծրագրային ապահովման նախագծում", subtitle: "Ճարտարապետության ստեղծում և կոդավորում" },
-  { title: "Ալգորիթմների բարդություն և օպտիմալացում", subtitle: "Արդյունավետ կոդ գրելու արվեստը" },
-  { title: "Կիբերանվտանգություն և հարձակումներ", subtitle: "Համակարգերի պաշտպանություն վտանգներից" },
-  { title: "Տվյալների բազաների կառավարում", subtitle: "Ինֆորմացիայի կառուցվածքային պահպանում" },
-  { title: "Ցանցային տեխնոլոգիաներ և արձանագրություններ", subtitle: "Ինչպես է աշխատում համաշխարհային ցանցը" },
-  { title: "Արհեստական բանականություն և նեյրոններ", subtitle: "Մեքենաների սովորելու ունակությունը" },
-  { title: "Խաղային դինամիկա և մեխանիկա", subtitle: "Ինչպես ստեղծել հետաքրքիր խաղեր" },
-  { title: "3D Մոդելավորում և վիզուալ էֆեկտներ", subtitle: "Եռաչափ տարածության ստեղծում" },
-  { title: "Լուսանկարչական տեխնիկաներ և կոմպոզիցիա", subtitle: "Կադրի ճիշտ կառուցում և լույս" },
-  { title: "Երաժշտական նոտագրություն և հարմոնիա", subtitle: "Հնչյունների համադրման կանոնները" },
-  { title: "Բժշկական ախտորոշում և թերապիա", subtitle: "Հիվանդությունների կանխարգելում և բուժում" },
-  { title: "Դեղագիտական քիմիա և ազդեցություն", subtitle: "Ինչպես են դեղերը փոխազդում օրգանիզմի հետ" },
-  { title: "Ճարտարապետական ոճեր և դիզայն", subtitle: "Գեղեցկության և ֆունկցիոնալության միաձուլում" },
-  { title: "Ինժեներական մեխանիզմներ և սարքավորումներ", subtitle: "Ինչպես են աշխատում բարդ մեքենաները" },
-  { title: "Գյուղատնտեսական նորագույն մեթոդներ", subtitle: "Բարձր բերքատվության ապահովում" },
-  { title: "Խոհարարական տեխնոլոգիաներ և քիմիա", subtitle: "Սննդի պատրաստման գիտական մոտեցում" },
-  { title: "Մարզումային պլաններ և ֆիզիոլոգիա", subtitle: "Առողջ և ուժեղ մարմնի կառուցում" },
-  { title: "Ամփոփիչ գործնական հետազոտություն", subtitle: "Ձեռք բերված գիտելիքների համադրում" }
-]
+// Export for backward compatibility (but deprecated)
+export const THEMES = [] // Deprecated - use subject-specific curricula instead
 
+// Import subject-specific curriculums
+import { mathTopics } from './curriculums/math-curriculum'
+import { physicsTopics } from './curriculums/physics-curriculum'
+
+// Subject-specific topic databases
+const subjectTopicDatabases: Record<string, any[]> = {
+  math: mathTopics,
+  physics: physicsTopics,
+}
+
+// Subject-specific keywords for content generation
+const subjectKeywords: Record<string, string[]> = {
+  math: ['թվեր', 'հավասարում', 'ֆունկցիա', 'երկրաչափություն', 'հանրահաշիվ'],
+  physics: ['շարժում', 'ուժ', 'էներգիա', 'լույս', 'էլեկտրականություն'],
+  geography: ['մայրցամաք', 'երկիր', 'կլիմա', 'օվկիանոս', 'բնություն'],
+  chemistry: ['նյութ', 'ռեակցիա', 'ատոմ', 'մոլեկուլ', 'քիմիա'],
+  biology: ['բջիջ', 'օրգանիզմ', 'ԴՆԹ', 'էվոլյուցիա', 'կենսաբանություն'],
+  programming: ['ծրագրավորում', 'կոդ', 'ալգորիթմ', 'Python', 'JavaScript'],
+  history: ['պատմություն', 'իրադարձություն', 'դար', 'թագավոր', 'պատերազմ'],
+}
+
+interface TopicLike {
+  id: string
+  title: string
+  subtitle: string
+  keywords: string[]
+}
+
+/**
+ * Generate lessons for a subject using its curriculum
+ * Ensures uniqueness and subject isolation
+ */
 export function generateAdditionalLessons(
   subjectKey: string,
   subjectName: string,
   startIndex: number,
   targetCount: number = 80
 ): Lesson[] {
+  const topics = subjectTopicDatabases[subjectKey] || []
+  
+  if (topics.length === 0) {
+    console.warn(`No curriculum found for subject: ${subjectKey}`)
+    return []
+  }
+
   const lessons: Lesson[] = []
+  const usedTopicIds = new Set<string>()
+  const keywords = subjectKeywords[subjectKey] || []
   
-  // Որոշում ենք, թե քանի դաս է պետք ավելացնել
-  const countToCreate = Math.max(0, targetCount - startIndex)
-  
-  for (let i = 0; i < countToCreate; i++) {
-    const themeIndex = (startIndex + i) % THEMES.length
-    const theme = THEMES[themeIndex]
+  let order = startIndex + 1
+  let attempts = 0
+  const maxAttempts = (targetCount - startIndex) * 3
+
+  while (lessons.length < (targetCount - startIndex) && attempts < maxAttempts) {
+    attempts++
     
-    // Դասի անվանումը կախված թեմայի հերթականությունից
-    const lessonNumber = startIndex + i + 1
-    const lessonTitle = `${theme.title}: ${subjectName} (Դաս ${lessonNumber})`
+    // Select random topic from curriculum
+    const topicIndex = Math.floor(Math.random() * topics.length)
+    const topic: TopicLike = topics[topicIndex]
     
-    lessons.push({
-      id: `${subjectKey}-gen-${lessonNumber}`,
-      order: lessonNumber,
-      title: lessonTitle,
-      subtitle: `${theme.subtitle} ուսուցում`,
+    // Skip if already used
+    if (usedTopicIds.has(topic.id)) {
+      continue
+    }
+
+    const primaryKeyword = keywords[Math.floor(Math.random() * keywords.length)]
+    
+    // Generate lesson from topic
+    const newLesson: Lesson = {
+      id: `${subjectKey}-${topic.id}-${order}`,
+      order,
+      title: `${topic.title}: ${subjectName}`,
+      subtitle: topic.subtitle,
+      duration: Math.floor(Math.random() * 10) + 5,
+      icon: getSubjectIcon(subjectKey),
       content: {
-        intro: `Այս դասը նվիրված է ${subjectName} առարկայի շրջանակներում «${theme.title}» թեմային: Մենք կուսումնասիրենք հիմնական դրույթները և ${theme.subtitle.toLowerCase()}:`,
+        intro: `Այս դասը նվիրված է «${topic.title}» թեմային ${subjectName} առարկայի շրջանակներում: ${topic.subtitle}:`,
         sections: [
           {
-            heading: `Տեսական Մաս: ${theme.title}`,
-            body: `${subjectName} ոլորտում «${theme.title.toLowerCase()}» ենթադրում է բազմաթիվ հասկացությունների ճշգրիտ ըմբռնում: Այս փուլում կարևոր է հասկանալ հիմնական կանոնները և մեթոդաբանությունը, որոնք թույլ են տալիս խորապես ընկալել նյութը և զարգացնել համապատասխան հմտությունները:`
+            heading: `Տեսական Մաս: ${topic.title}`,
+            body: `${subjectName} ոլորտում «${topic.title.toLowerCase()}» հասկացությունը կարևոր նշանակություն ունի: Այս բաժնում մենք կուսումնասիրենք հիմնական դրույթները, սահմանումները և ${primaryKeyword}-ի կիրառությունը:`,
+            example: `Օրինակ, երբ դիտարկում ենք ${topic.subtitle.toLowerCase()}, կարևոր է հասկանալ հիմնական սկզբունքները:`
           },
           {
-            heading: `Կիրառական Նշանակություն և Գործնական Օրինակներ`,
-            body: `Տեսական գիտելիքները միշտ պետք է ամրապնդվեն պրակտիկայով: ${subjectName} առարկայի այս բաժինը անմիջականորեն կիրառվում է իրական կյանքում և արտադրական խնդիրների լուծման ժամանակ:`,
-            example: `Օրինակ, «${theme.subtitle.toLowerCase()}» կարող են կիրառվել առօրյա գործնական խնդիրներում կամ մասնագիտական ծրագրերում՝ հասնելով առավելագույն արդյունավետության:`
+            heading: 'Գործնական Կիրառություն',
+            body: `Տեսական գիտելիքները կիրառվում են իրական խնդիրներ լուծելու համար: ${subjectName}-ի այս բաժինը օգնում է զարգացնել վերլուծական մտածողություն:`,
+            example: `Գործնականում ${topic.title.toLowerCase()} կարող է կիրառվել տարբեր իրավիճակներում:`
           }
         ],
-        summary: `Ամփոփելով՝ ${subjectName} առարկայի այս թեման տալիս է հզոր գործիքակազմ հետագա ուսումնասիրությունների և ավելի բարդ խնդիրների լուծման համար:`,
+        summary: `Ամփոփելով՝ ${topic.title} թեման ${subjectName}-ում հիմնարար նշանակություն ունի հետագա ուսումնասիրությունների համար:`,
         keyTerms: [
-          { term: `${subjectName} Սկզբունք`, definition: `Հիմնական կանոն, որը կիրառվում է այս թեմայի շրջանակներում և կարգավորում է գործընթացները:` },
-          { term: `Արդյունավետության Մեթոդ`, definition: `Հատուկ մոտեցում, որն օգտագործվում է «${theme.title.toLowerCase()}» գործընթացը արագացնելու համար:` }
+          { term: topic.title, definition: `${topic.subtitle} - հիմնական հասկացություն ${subjectName}-ում` },
+          { term: primaryKeyword, definition: `Կարևոր տերմին, որը կապված է ${topic.title}-ի հետ` }
         ]
       },
       quiz: [
         {
-          question: `Ո՞րն է այս դասի գլխավոր նպատակը «${theme.title}» թեմայի շրջանակներում:`,
+          question: `Ի՞նչ է ուսումնասիրում «${topic.title}» թեման:`,
           options: [
-            `Ուսումնասիրել և հասկանալ ${theme.subtitle.toLowerCase()}`,
-            'Անգիր անել բոլոր տերմինները առանց հասկանալու',
-            'Պարզապես ժամանակ անցկացնել առանց նպատակի',
-            'Ոչ մի տարբերակ ճիշտ չէ'
+            topic.subtitle,
+            `Այլ թեմա ${subjectName}-ից`,
+            `Չառնչվող նյութ`,
+            `Սխալ պատասխան`
           ],
           correctAnswer: 0,
-          explanation: `Դասի գլխավոր նպատակն է խորապես ուսումնասիրել և հասկանալ ${theme.subtitle.toLowerCase()}:`
+          explanation: `${topic.title}-ը ուսումնասիրում է ${topic.subtitle.toLowerCase()}:`
         }
       ]
-    })
+    }
+    
+    // Check uniqueness
+    const uniquenessCheck = checkLessonUniqueness(newLesson, lessons, 0.85)
+    
+    if (!uniquenessCheck.isDuplicate) {
+      lessons.push(newLesson)
+      usedTopicIds.add(topic.id)
+      order++
+    }
   }
-  
+
   return lessons
+}
+
+/**
+ * Get subject icon
+ */
+function getSubjectIcon(subjectId: string): string {
+  const icons: Record<string, string> = {
+    math: '🔢',
+    physics: '⚛️',
+    geography: '🌍',
+    chemistry: '🧪',
+    biology: '🔬',
+    programming: '💻',
+    history: '🏛️',
+    english: '🔤',
+  }
+  return icons[subjectId] || '📚'
 }
