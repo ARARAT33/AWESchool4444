@@ -18,9 +18,7 @@ const notoArmenian = Noto_Sans_Armenian({
   weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
-
-
-
+export const runtime = "edge";
 
 
 export default function RootLayout({
