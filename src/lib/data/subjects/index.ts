@@ -1,0 +1,6 @@
+export { mathLessons } from '../math-lessons'
+export { physicsLessons } from './physics'
+export { chemistryLessons } from './chemistry'
+export { biologyLessons } from './biology'
+export { historyLessons } from './history'
+export { geographyLessons } from './geography'
