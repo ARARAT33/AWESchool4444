@@ -43,43 +43,65 @@ const AVATARS = ['🦊', '🐼', '🦁', '🐯', '🦄', '🐸', '🐵', '🐰',
 export default function Home() {
   const [view, setView] = useState<View>({ type: 'home' })
   const [mounted, setMounted] = useState(false)
+
+  // 1. Ստեղծում ենք ժամանակավոր վիճակներ (state), որոնք սերվերի վրա անվտանգ են
+  const [localUserName, setLocalUserName] = useState<string | null>(null)
+  const [localAvatar, setLocalAvatar] = useState<string>('🦊')
+
+  // 2. Վերցնում ենք Zustand store-ը
+  const store = useProgressStore()
   const {
-    userName, setUserName,
     totalPoints, achievements, streak,
     completedLessons, resetProgress,
-    avatar, setAvatar,
     favoriteLessons, bookmarks,
     totalStudyTime, lastVisitedSubject,
     setLastVisitedSubject,
     userId, shareCode, setUserId, setShareCode,
     dailyGoal, dailyProgress, lastGoalDate, recentlyViewed,
     resetDailyProgress,
-  } = useProgressStore()
+    setUserName, setAvatar
+  } = store
 
   useThemeAndFont()
   const { t, tText } = useTranslation()
 
+  // 3. Էջի առաջին բեռնման ժամանակ (միայն բրաուզերում) կարդում ենք Zustand-ի տվյալները
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setMounted(true)
-      resetDailyProgress()
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [])
+    setMounted(true)
+    resetDailyProgress()
+    
+    // Տվյալները վերցնում ենք միայն այն ժամանակ, երբ էջն արդեն պատրաստ է բրաուզերում
+    setLocalUserName(store.userName)
+    setLocalAvatar(store.avatar || '🦊')
+  }, [store.userName, store.avatar])
 
   useEffect(() => {
-    if (mounted && userName && !userId) {
+    if (mounted && localUserName && !userId) {
       setUserId(generateUserId())
       setShareCode(generateShareCode())
     }
-  }, [mounted, userName, userId, setUserId, setShareCode])
+  }, [mounted, localUserName, userId, setUserId, setShareCode])
 
+  // Սա թույլ չի տալիս սերվերին կոտրվել LocalStorage-ի պատճառով
   if (!mounted) {
     return null
   }
 
-  if (!userName) {
-    return <WelcomeScreen setUserName={setUserName} setAvatar={setAvatar} avatar={avatar} />
+  // Եթե օգտատերը դեռ անուն չի գրել
+  if (!localUserName) {
+    return (
+      <WelcomeScreen 
+        setUserName={(name) => {
+          setUserName(name)
+          setLocalUserName(name)
+        }} 
+        setAvatar={(av) => {
+          setAvatar(av)
+          setLocalAvatar(av)
+        }} 
+        avatar={localAvatar} 
+      />
+    )
   }
 
   if (view.type === 'guides') {
@@ -126,7 +148,7 @@ export default function Home() {
 <header className="bg-white/70 backdrop-blur-lg border-b border-white/20 sticky top-0 z-50 shadow-sm">
   <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
     <div className="flex items-center gap-3">
-      <div className="text-3xl filter drop-shadow-md">{avatar || '🎓'}</div>
+      <div className="text-3xl filter drop-shadow-md">{localAvatar || '🎓'}</div>
       <div>
         <h1 className="text-xl font-extrabold bg-gradient-to-r from-violet-600 via-fuchsia-600 to-indigo-600 bg-clip-text text-transparent">
           AWESchool
@@ -162,9 +184,9 @@ export default function Home() {
       <Button variant="ghost" size="sm" onClick={async () => {
         try {
           toast.info(t('share.creating'))
-          const summary = `🎓 AWESchool - ${userName}\n\n📊 ${t('share.summary')}:\n✅ ${t('share.completed_lessons')}: ${Object.keys(completedLessons).filter(id => completedLessons[id] >= 60).length}\n🔥 ${t('share.streak')}: ${streak}\n⭐ ${t('share.points')}: ${totalPoints}\n🏆 ${t('share.achievements')}: ${achievements.length}\n📚 ${t('share.total_lessons')}: ${totalLessons}\n⏱️ ${t('share.study_time')}: ${Math.floor(totalStudyTime / 60)}h ${totalStudyTime % 60}m`
+          const summary = `🎓 AWESchool - ${localUserName}\n\n📊 ${t('share.summary')}:\n✅ ${t('share.completed_lessons')}: ${Object.keys(completedLessons).filter(id => completedLessons[id] >= 60).length}\n🔥 ${t('share.streak')}: ${streak}\n⭐ ${t('share.points')}: ${totalPoints}\n🏆 ${t('share.achievements')}: ${achievements.length}\n📚 ${t('share.total_lessons')}: ${totalLessons}\n⏱️ ${t('share.study_time')}: ${Math.floor(totalStudyTime / 60)}h ${totalStudyTime % 60}m`
           if (navigator.share) {
-            await navigator.share({ title: `AWESchool - ${userName}`, text: summary })
+            await navigator.share({ title: `AWESchool - ${localUserName}`, text: summary })
           } else {
             await navigator.clipboard.writeText(summary)
             toast.success(t('share.copied'))
@@ -177,7 +199,7 @@ export default function Home() {
       <SettingsPanel />
       
       <div className="text-sm font-semibold text-slate-700 pl-2 border-l border-slate-200">
-        {userName} 👋
+        {localUserName} 👋
       </div>
     </div>
 
@@ -202,8 +224,8 @@ export default function Home() {
             <HelpCircle className="h-4 w-4 text-violet-500" /> {t('guides.title')}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={async () => {
-             const summary = `🎓 AWESchool - ${userName}\n\n📊 ${t('share.summary')}:\n✅ ${t('share.completed_lessons')}: ${Object.keys(completedLessons).filter(id => completedLessons[id] >= 60).length}\n🔥 ${t('share.streak')}: ${streak}\n⭐ ${t('share.points')}: ${totalPoints}\n🏆 ${t('share.achievements')}: ${achievements.length}\n📚 ${t('share.total_lessons')}: ${totalLessons}\n⏱️ ${t('share.study_time')}: ${Math.floor(totalStudyTime / 60)}h ${totalStudyTime % 60}m`
-             if (navigator.share) await navigator.share({ title: `AWESchool - ${userName}`, text: summary })
+             const summary = `🎓 AWESchool - ${localUserName}\n\n📊 ${t('share.summary')}:\n✅ ${t('share.completed_lessons')}: ${Object.keys(completedLessons).filter(id => completedLessons[id] >= 60).length}\n🔥 ${t('share.streak')}: ${streak}\n⭐ ${t('share.points')}: ${totalPoints}\n🏆 ${t('share.achievements')}: ${achievements.length}\n📚 ${t('share.total_lessons')}: ${totalLessons}\n⏱️ ${t('share.study_time')}: ${Math.floor(totalStudyTime / 60)}h ${totalStudyTime % 60}m`
+             if (navigator.share) await navigator.share({ title: `AWESchool - ${localUserName}`, text: summary })
              else { await navigator.clipboard.writeText(summary); toast.success(t('share.copied')) }
           }} className="gap-2 font-medium cursor-pointer">
             <Share2 className="h-4 w-4 text-blue-500" /> {t('share.button')}
@@ -213,7 +235,7 @@ export default function Home() {
           </DropdownMenuItem>
           <div className="p-2 border-t mt-1">
              <SettingsPanel />
-             <div className="mt-2 text-xs font-semibold text-center text-slate-500">{userName}</div>
+             <div className="mt-2 text-xs font-semibold text-center text-slate-500">{localUserName}</div>
           </div>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -233,7 +255,7 @@ export default function Home() {
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <div className="flex-1 min-w-0">
                   <h2 className="text-2xl md:text-3xl font-bold mb-1 md:mb-2">
-                    {t('home.greeting')}, {userName}! {avatar || '🌟'}
+                    {t('home.greeting')}, {localUserName}! {localAvatar || '🌟'}
                   </h2>
                   <p className="text-white/90 text-sm md:text-base">
                     {t('home.subtitle')}

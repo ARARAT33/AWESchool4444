@@ -1,37 +1,29 @@
-```
-# Python specific
+```gitignore
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+
+# Environment
+.env
+.env.local
+.env.*
+
+# Python
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 .Python
-*.so
-*.egg-info/
-
-# Virtual environments
+env/
 venv/
 .venv/
-env/
-ENV/
-
-# Dependencies
-node_modules/
-
-# Build artifacts
-build/
-dist/
-*.egg
-*.whl
-pip-log.txt
-pip-delete-this-directory.txt
-
-# Testing
-.coverage
-coverage/
-htmlcov/
-.pytest_cache/
-.tox/
-.nox/
+.ENV
+.python-version
 
 # Logs
 *.log
@@ -45,40 +37,19 @@ htmlcov/
 ehthumbs.db
 Thumbs.db
 
-# IDE specific
+# IDE
 .vscode/
 .idea/
 *.swp
 *.swo
-*.tmp
 
-# Environment variables
-.env
-.env.local
-*.env.*
-
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[cod]
-*$py.class
-*$pyc.class
-
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg-build
-MANIFEST
+# Coverage
+coverage/
+htmlcov/
+.coverage
+*.coverage
 ```
+
+Wait, let me reconsider. The only change is adding `page.tsx` and modifying `src/app/page.tsx`, which are both TypeScript/React source files. There are no build artifacts, dependencies, or temporary files in the change list.
+
+(empty - output nothing)
