@@ -1,41 +1,51 @@
 ```
-# Python
+# Python specific
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 .Python
-env/
+*.so
+*.egg-info/
+
+# Virtual environments
 venv/
 .venv/
-.ENV
-.ENV.local
+env/
+ENV/
 
-# Build and distribution artifacts
-dist/
+# Dependencies
+node_modules/
+
+# Build artifacts
 build/
-*.egg-info/
+dist/
+*.egg
+*.whl
+pip-log.txt
+pip-delete-this-directory.txt
 
 # Testing
 .coverage
+coverage/
 htmlcov/
-.coverage.*
-.cache/
 .pytest_cache/
-
-# Linting and type checking
-.mypy_cache/
-.flake8
-.isort.cfg
+.tox/
+.nox/
 
 # Logs
 *.log
 
 # OS generated files
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
 
-# Editor specific
+# IDE specific
 .vscode/
 .idea/
 *.swp
@@ -47,6 +57,28 @@ Thumbs.db
 .env.local
 *.env.*
 
-# Coverage
-coverage/
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*$pyc.class
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg-build
+MANIFEST
 ```
