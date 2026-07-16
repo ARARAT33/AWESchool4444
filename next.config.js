@@ -5,7 +5,13 @@ const nextConfig = {
   reactStrictMode: true,
   logging: {
     fetches: { fullUrl: true }
+    fetches: {
+      fullUrl: true,
+    },
   },
 }
+  poweredByHeader: false,
+};
 
 module.exports = nextConfig
+module.exports = nextConfig;
