@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ApiCard } from "./api-card";
 import { GroupCard } from "./group-card";
+import { useTranslation } from "@/hooks/use-translation";
 
 export function AiSettings() {
   const {
