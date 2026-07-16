@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "target": "ES2017",
+    "target": "ES2021", // Updated from ES2017 for modern features and better compatibility with Next.js 16/React 19
     "lib": [
       "dom",
       "dom.iterable",

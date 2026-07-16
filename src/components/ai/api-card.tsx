@@ -1,130 +1,105 @@
-"use client";
+// src/components/ai/api-card.tsx
+'use client'
 
-import { useState } from "react";
-import { Eye, EyeOff, Trash2, ChevronDown } from "lucide-react";
-import type { ApiConfig } from "@/lib/types";
-import { PROVIDER_PRESETS } from "@/lib/ai/providers";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { ModelsInput } from "./models-input";
-import { cn } from "@/lib/utils";
+import { useState } from 'react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Trash2, Eye, EyeOff } from 'lucide-react'
+import type { ApiConfig } from '@/lib/types'
+import { PROVIDER_PRESETS } from '@/lib/ai/providers'
 
 interface ApiCardProps {
-  api: ApiConfig;
-  onUpdate: (patch: Partial<ApiConfig>) => void;
-  onRemove: () => void;
+  api: ApiConfig
+  onUpdate: (patch: Partial<ApiConfig>) => void
+  onRemove: () => void
 }
 
 export function ApiCard({ api, onUpdate, onRemove }: ApiCardProps) {
-  const [open, setOpen] = useState(!api.apiKey);
-  const [showKey, setShowKey] = useState(false);
-  const preset = PROVIDER_PRESETS[api.provider];
-  const ready = Boolean(api.apiKey && api.baseUrl && api.models.length > 0);
+  const [showKey, setShowKey] = useState(false)
+  const preset = PROVIDER_PRESETS[api.kind]
 
   return (
-    <Card className="overflow-hidden">
-      <Collapsible open={open} onOpenChange={setOpen}>
-        <div className="flex items-center gap-3 p-4">
-          <CollapsibleTrigger asChild>
-            <button className="flex flex-1 items-center gap-3 text-left">
-              <ChevronDown
-                className={cn(
-                  "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
-                  open && "rotate-180",
-                )}
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate font-semibold">{api.name}</span>
-                  <Badge variant={ready ? "default" : "outline"} className="text-xs">
-                    {ready ? "Պատրաստ" : "Կարգավորիր"}
-                  </Badge>
-                </div>
-                <p className="truncate text-xs text-muted-foreground">
-                  {preset.label} · {api.models.length} մոդել
-                </p>
-              </div>
-            </button>
-          </CollapsibleTrigger>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onRemove}
-            aria-label="Ջնջել API-ն"
-            className="text-muted-foreground hover:text-destructive"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+    <Card className="relative">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          {preset.label} API
+          <span className="text-sm font-normal text-muted-foreground">({api.kind})</span>
+        </CardTitle>
+        <CardDescription>Կարգավորիր քո {preset.label} API-ի մուտքի տվյալները։</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-2">
+          <Label htmlFor={`api-name-${api.id}`}>Անուն</Label>
+          <Input
+            id={`api-name-${api.id}`}
+            value={api.name}
+            onChange={(e) => onUpdate({ name: e.target.value })}
+            placeholder={preset.defaultName}
+          />
         </div>
-
-        <CollapsibleContent>
-          <div className="flex flex-col gap-4 border-t border-border p-4">
-            <div className="grid gap-2">
-              <Label htmlFor={`name-${api.id}`}>Անուն</Label>
-              <Input
-                id={`name-${api.id}`}
-                value={api.name}
-                onChange={(e) => onUpdate({ name: e.target.value })}
-                placeholder="Օր. Իմ OpenAI-ը"
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor={`key-${api.id}`}>API բանալի</Label>
-              <div className="relative">
-                <Input
-                  id={`key-${api.id}`}
-                  type={showKey ? "text" : "password"}
-                  value={api.apiKey}
-                  onChange={(e) => onUpdate({ apiKey: e.target.value })}
-                  placeholder={preset.docsHint}
-                  className="pr-10 font-mono"
-                  autoComplete="off"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowKey((s) => !s)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  aria-label={showKey ? "Թաքցնել բանալին" : "Ցույց տալ բանալին"}
-                >
-                  {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Բանալին պահվում է միայն քո սարքում, երբեք չի ուղարկվում մեր սերվերներ։
-              </p>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor={`url-${api.id}`}>Base URL</Label>
-              <Input
-                id={`url-${api.id}`}
-                value={api.baseUrl}
-                onChange={(e) => onUpdate({ baseUrl: e.target.value })}
-                placeholder="https://api.example.com/v1"
-                className="font-mono text-sm"
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label>Մոդելներ (անսահմանափակ)</Label>
-              <ModelsInput
-                models={api.models}
-                onChange={(models) => onUpdate({ models })}
-                suggestions={preset.suggestedModels}
-              />
-            </div>
+        <div className="grid gap-2">
+          <Label htmlFor={`api-key-${api.id}`}>API բանալի</Label>
+          <div className="relative">
+            <Input
+              id={`api-key-${api.id}`}
+              type={showKey ? 'text' : 'password'}
+              value={api.apiKey}
+              onChange={(e) => onUpdate({ apiKey: e.target.value })}
+              placeholder={preset.docsHint}
+              className="pr-10"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+              onClick={() => setShowKey(!showKey)}
+            >
+              {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </Button>
           </div>
-        </CollapsibleContent>
-      </Collapsible>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor={`api-base-url-${api.id}`}>Base URL</Label>
+          <Input
+            id={`api-base-url-${api.id}`}
+            value={api.baseUrl}
+            onChange={(e) => onUpdate({ baseUrl: e.target.value })}
+            placeholder={preset.defaultBaseUrl}
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor={`api-models-${api.id}`}>Մոդելներ (բաժանված ստորակետով)</Label>
+          <Input
+            id={`api-models-${api.id}`}
+            value={api.models.join(', ')}
+            onChange={(e) => onUpdate({ models: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })}
+            placeholder={preset.defaultModels.join(', ')}
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor={`api-default-model-${api.id}`}>Կանխադրված մոդել</Label>
+          <Select
+            value={api.models[0] || ''}
+            onValueChange={(value) => onUpdate({ models: [value, ...api.models.filter(m => m !== value)] })}
+          >
+            <SelectTrigger id={`api-default-model-${api.id}`}>
+              <SelectValue placeholder="Ընտրել կանխադրված մոդել" />
+            </SelectTrigger>
+            <SelectContent>
+              {api.models.map((model) => (
+                <SelectItem key={model} value={model}>{model}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </CardContent>
+      <Button variant="destructive" size="icon" className="absolute right-4 top-4" onClick={onRemove}>
+        <Trash2 className="h-4 w-4" />
+      </Button>
     </Card>
-  );
+  )
 }

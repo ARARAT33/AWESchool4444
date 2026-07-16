@@ -1,74 +1,69 @@
-"use client";
+// src/components/ai/chat-message.tsx
+'use client'
 
-import { memo } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { Bot, User, AlertTriangle } from "lucide-react";
-import type { ChatMessage as ChatMessageType } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { useProgressStore } from '@/lib/store/progress'
+import { Bot, User, Loader2, Copy, Check } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { cn } from '@/lib/utils'
+import { useState } from 'react'
+import { toast } from 'sonner'
 
-function CodeBlock({ children }: { children: React.ReactNode }) {
-  return (
-    <pre className="my-2 overflow-x-auto rounded-lg bg-foreground/5 p-3 text-sm">
-      {children}
-    </pre>
-  );
+interface ChatMessageProps {
+  message: {
+    id: string
+    role: 'user' | 'assistant'
+    content: string
+    modelName?: string
+    error?: boolean
+  }
+  streaming?: boolean
 }
 
-export const ChatMessageBubble = memo(function ChatMessageBubble({
-  message,
-  streaming,
-}: {
-  message: ChatMessageType;
-  streaming?: boolean;
-}) {
-  const isUser = message.role === "user";
+export function ChatMessageBubble({ message, streaming }: ChatMessageProps) {
+  const { avatar } = useProgressStore()
+  const [copied, setCopied] = useState(false)
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(message.content)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
 
   return (
-    <div className={cn("flex w-full gap-3", isUser ? "justify-end" : "justify-start")}>
-      {!isUser && (
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-          {message.error ? <AlertTriangle className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
-        </div>
-      )}
-
-      <div className={cn("flex min-w-0 max-w-[85%] flex-col gap-1", isUser && "items-end")}>
-        <div
-          className={cn(
-            "rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
-            isUser
-              ? "rounded-br-sm bg-primary text-primary-foreground"
-              : message.error
-                ? "rounded-bl-sm border border-destructive/40 bg-destructive/10 text-foreground"
-                : "rounded-bl-sm bg-muted text-foreground",
-          )}
-        >
-          {isUser ? (
-            <p className="whitespace-pre-wrap break-words">{message.content}</p>
-          ) : (
-            <div className="prose prose-sm max-w-none break-words dark:prose-invert prose-p:my-2 prose-pre:my-0 prose-pre:bg-transparent prose-pre:p-0 prose-headings:mt-3 prose-headings:mb-1">
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                components={{ pre: ({ children }) => <CodeBlock>{children}</CodeBlock> }}
-              >
-                {message.content || (streaming ? "…" : "")}
-              </ReactMarkdown>
-              {streaming && (
-                <span className="ml-0.5 inline-block h-4 w-2 animate-pulse bg-foreground/60 align-middle" />
-              )}
-            </div>
-          )}
-        </div>
-        {!isUser && message.modelName && !message.error && (
-          <span className="px-1 text-xs text-muted-foreground">{message.modelName}</span>
+    <motion.div
+      initial={{ opacity: 0, y: 10, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      className={cn('flex gap-3', message.role === 'user' ? 'justify-end' : 'justify-start')}
+    >
+      <div className={cn(
+        'w-9 h-9 rounded-full flex items-center justify-center text-xl shadow-sm shrink-0',
+        message.role === 'user' ? 'bg-blue-100' : 'bg-violet-100'
+      )}>
+        {message.role === 'user' ? (avatar || '👤') : <Bot className="w-5 h-5 text-violet-600" />}
+      </div>
+      <div className={cn(
+        'group relative p-3 rounded-2xl text-sm md:text-base leading-relaxed max-w-[85%]',
+        message.role === 'user'
+          ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-tr-none'
+          : 'bg-white border border-violet-100 text-gray-800 rounded-tl-none shadow-md',
+        message.error && 'bg-red-100 border-red-300 text-red-800'
+      )}>
+        {message.content}
+        {streaming && <Loader2 className="inline-block ml-2 h-4 w-4 animate-spin" />}
+        {message.modelName && <p className="text-xs text-gray-500 mt-1">({message.modelName})</p>}
+        
+        {!streaming && message.content && (
+          <button
+            onClick={handleCopy}
+            className={cn(
+              "absolute top-2 right-2 p-1 rounded-md bg-white/10 hover:bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity",
+              message.role === 'assistant' ? "text-gray-400" : "text-white/70"
+            )}
+          >
+            {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+          </button>
         )}
       </div>
-
-      {isUser && (
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
-          <User className="h-4 w-4" />
-        </div>
-      )}
-    </div>
-  );
-});
+    </motion.div>
+  )
+}

@@ -1,8 +1,9 @@
-"use client";
+// src/components/ai/chat-interface.tsx
+'use client'
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { nanoid } from "nanoid";
-import { toast } from "sonner";
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { nanoid } from 'nanoid'
+import { toast } from 'sonner'
 import {
   SendHorizontal,
   Square,
@@ -11,20 +12,25 @@ import {
   MessageSquare,
   PanelLeft,
   Sparkles,
-} from "lucide-react";
-import { useAiConfig } from "@/lib/ai/use-ai-config";
-import { useConversations } from "@/lib/ai/use-conversations";
-import { streamWithFallback, buildTurns } from "@/lib/ai/engine";
-import type { ChatMessage } from "@/lib/types";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
-import { cn } from "@/lib/utils";
-import { ModelSelector } from "./model-selector";
-import { ChatMessageBubble } from "./chat-message";
+  Bot
+} from 'lucide-react'
+import { useAiConfig } from '@/lib/ai/use-ai-config'
+import { useConversations } from '@/lib/ai/use-conversations'
+import { streamWithFallback, buildTurns } from '@/lib/ai/engine'
+import type { ChatMessage } from '@/lib/types'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet'
+import { cn } from '@/lib/utils'
+import { ModelSelector } from './model-selector'
+import { ChatMessageBubble } from './chat-message'
+import { useTranslation } from '@/hooks/use-translation'
+import { useProgressStore } from '@/lib/store/progress'
 
 export function ChatInterface() {
+  const { t } = useTranslation()
+  const { userName, totalPoints, streak, completedLessons } = useProgressStore()
   const {
     apis,
     groups,
@@ -34,7 +40,7 @@ export function ChatInterface() {
     selectionLabel,
     setSelection,
     hydrated: aiHydrated,
-  } = useAiConfig();
+  } = useAiConfig()
   const {
     conversations,
     active,
@@ -45,119 +51,126 @@ export function ChatInterface() {
     createConversation,
     deleteConversation,
     setMessages,
-  } = useConversations();
+  } = useConversations()
 
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const [input, setInput] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState<string | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const bottomRef = useRef<HTMLDivElement>(null)
 
-  const messages = active?.messages ?? [];
+  const messages = active?.messages ?? []
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, status]);
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages.length, status])
 
   const send = useCallback(async () => {
-    const text = input.trim();
-    if (!text || busy) return;
+    const text = input.trim()
+    if (!text || busy) return
 
     if (currentSteps.length === 0) {
-      toast.error("Նախ ընտրիր մոդել կամ ավելացրու API բանալի կարգավորումներում։");
-      return;
+      toast.error(t('ai.error.no_model_selected'))
+      return
     }
 
-    const convoId = ensureActive();
+    const convoId = ensureActive()
     const userMsg: ChatMessage = {
       id: nanoid(),
-      role: "user",
+      role: 'user',
       content: text,
       createdAt: Date.now(),
-    };
-    const assistantId = nanoid();
+    }
+    const assistantId = nanoid()
     const assistantMsg: ChatMessage = {
       id: assistantId,
-      role: "assistant",
-      content: "",
+      role: 'assistant',
+      content: '',
       createdAt: Date.now(),
-    };
+    }
 
-    setInput("");
-    setBusy(true);
-    setMessages(convoId, (prev) => [...prev, userMsg, assistantMsg]);
+    setInput('')
+    setBusy(true)
+    setMessages(convoId, (prev) => [...prev, userMsg, assistantMsg])
 
-    const turns = buildTurns(systemPrompt, [...messages, userMsg]);
-    const controller = new AbortController();
-    abortRef.current = controller;
+    const completedCount = Object.keys(completedLessons).length
+    const personalizedPrompt = `${systemPrompt}\n\nՏեղեկություն ուսանողի մասին.
+    - Անուն: ${userName}
+    - Հավաքած միավորներ: ${totalPoints}
+    - Streak: ${streak} օր
+    - Ավարտված դասեր: ${completedCount}`
+
+    const turns = buildTurns(personalizedPrompt, [...messages, userMsg])
+    const controller = new AbortController()
+    abortRef.current = controller
 
     try {
       const result = await streamWithFallback(currentSteps, turns, {
         signal: controller.signal,
         onAttempt: (step, i, total) => {
-          if (total > 1) setStatus(`Փորձում է ${step.api.name} · ${step.model} (${i + 1}/${total})`);
-          else setStatus(null);
+          if (total > 1) setStatus(t('ai.status.attempting', { apiName: step.api.name, model: step.model, current: i + 1, total }))
+          else setStatus(null)
         },
         onFallback: (report) => {
           if (!report.ok) {
-            setStatus(`${report.step.api.name} ձախողվեց, անցնում է հաջորդին…`);
+            setStatus(t('ai.status.fallback', { apiName: report.step.api.name }))
           }
         },
         onDelta: (delta) => {
           setMessages(convoId, (prev) =>
             prev.map((m) => (m.id === assistantId ? { ...m, content: m.content + delta } : m)),
-          );
+          )
         },
-      });
+      })
 
       setMessages(convoId, (prev) =>
         prev.map((m) =>
           m.id === assistantId ? { ...m, modelName: `${result.apiName} · ${result.modelName}` } : m,
         ),
-      );
+      )
     } catch (err: any) {
-      if (err?.name === "AbortError") {
+      if (err?.name === 'AbortError') {
         setMessages(convoId, (prev) =>
           prev.map((m) =>
             m.id === assistantId
-              ? { ...m, content: m.content || "Ընդհատված է", error: !m.content }
+              ? { ...m, content: m.content || t('ai.error.aborted'), error: !m.content }
               : m,
           ),
-        );
+        )
       } else {
         setMessages(convoId, (prev) =>
           prev.map((m) =>
             m.id === assistantId
               ? {
                   ...m,
-                  content: `Սխալ՝ ${err?.message ?? "անհայտ սխալ"}։ Ստուգիր API բանալին և մոդելը կարգավորումներում։`,
+                  content: t('ai.error.generic', { message: err?.message ?? 'անհայտ սխալ' }),
                   error: true,
                 }
               : m,
           ),
-        );
+        )
       }
     } finally {
-      setBusy(false);
-      setStatus(null);
-      abortRef.current = null;
+      setBusy(false)
+      setStatus(null)
+      abortRef.current = null
     }
-  }, [input, busy, currentSteps, ensureActive, systemPrompt, messages, setMessages]);
+  }, [input, busy, currentSteps, ensureActive, systemPrompt, messages, setMessages, t])
 
   function stop() {
-    abortRef.current?.abort();
+    abortRef.current?.abort()
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey) {
-      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-      e.preventDefault();
-      void send();
+    if (e.key === 'Enter' && !e.shiftKey) {
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return
+      e.preventDefault()
+      void send()
     }
   }
 
-  const hydrated = aiHydrated && convoHydrated;
+  const hydrated = aiHydrated && convoHydrated
 
   const HistoryPanel = (
     <div className="flex h-full flex-col gap-2 p-3">
@@ -166,21 +179,21 @@ export function ChatInterface() {
         className="w-full justify-start gap-2"
         variant="secondary"
       >
-        <Plus className="h-4 w-4" /> Նոր զրույց
+        <Plus className="h-4 w-4" /> {t('ai.new_chat')}
       </Button>
       <ScrollArea className="flex-1">
         <div className="flex flex-col gap-1 pr-2">
           {conversations.length === 0 && (
             <p className="px-2 py-4 text-center text-sm text-muted-foreground">
-              Դեռ զրույցներ չկան
+              {t('ai.no_chats')}
             </p>
           )}
           {conversations.map((c) => (
             <div
               key={c.id}
               className={cn(
-                "group flex items-center gap-2 rounded-lg px-2 py-2 text-sm",
-                c.id === activeId ? "bg-accent text-accent-foreground" : "hover:bg-muted",
+                'group flex items-center gap-2 rounded-lg px-2 py-2 text-sm',
+                c.id === activeId ? 'bg-accent text-accent-foreground' : 'hover:bg-muted',
               )}
             >
               <button
@@ -193,7 +206,7 @@ export function ChatInterface() {
               <button
                 onClick={() => deleteConversation(c.id)}
                 className="shrink-0 text-muted-foreground opacity-0 transition hover:text-destructive group-hover:opacity-100"
-                aria-label="Ջնջել զրույցը"
+                aria-label={t('ai.delete_chat')}
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -202,7 +215,7 @@ export function ChatInterface() {
         </div>
       </ScrollArea>
     </div>
-  );
+  )
 
   return (
     <div className="flex h-full min-h-0 w-full">
@@ -216,12 +229,12 @@ export function ChatInterface() {
         <header className="flex items-center gap-2 border-b border-border p-3">
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden" aria-label="Զրույցներ">
+              <Button variant="ghost" size="icon" className="md:hidden" aria-label={t('ai.chats')}>
                 <PanelLeft className="h-5 w-5" />
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="w-72 p-0">
-              <SheetTitle className="sr-only">Զրույցներ</SheetTitle>
+              <SheetTitle className="sr-only">{t('ai.chats')}</SheetTitle>
               {HistoryPanel}
             </SheetContent>
           </Sheet>
@@ -240,16 +253,15 @@ export function ChatInterface() {
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
             {!hydrated ? (
-              <p className="py-10 text-center text-muted-foreground">Բեռնվում է…</p>
+              <p className="py-10 text-center text-muted-foreground">{t('ai.loading')}</p>
             ) : messages.length === 0 ? (
               <div className="flex flex-col items-center gap-3 py-16 text-center">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                   <Sparkles className="h-7 w-7" />
                 </div>
-                <h2 className="text-xl font-semibold text-balance">Բարև։ Ես քո AI ուսուցիչն եմ։</h2>
+                <h2 className="text-xl font-semibold text-balance">{t('ai.welcome_title', { userName })}</h2>
                 <p className="max-w-md text-sm text-muted-foreground text-pretty">
-                  Հարցրու ինձ ցանկացած բան, և ես կսովորեցնեմ քեզ ամենալավ, ամենապարզ ձևով՝
-                  քայլ առ քայլ։ Գրիր ցանկացած լեզվով։
+                  {t('ai.welcome_message')}
                 </p>
               </div>
             ) : (
@@ -257,7 +269,7 @@ export function ChatInterface() {
                 <ChatMessageBubble
                   key={m.id}
                   message={m}
-                  streaming={busy && m.role === "assistant" && m.id === messages[messages.length - 1]?.id}
+                  streaming={busy && m.role === 'assistant' && m.id === messages[messages.length - 1]?.id}
                 />
               ))
             )}
@@ -275,12 +287,12 @@ export function ChatInterface() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Գրիր հաղորդագրություն… (Enter՝ ուղարկելու համար)"
+              placeholder={t('ai.input_placeholder')}
               rows={1}
               className="max-h-40 min-h-[44px] flex-1 resize-none"
             />
             {busy ? (
-              <Button onClick={stop} variant="secondary" size="icon" aria-label="Կանգնեցնել">
+              <Button onClick={stop} variant="secondary" size="icon" aria-label={t('ai.stop')}>
                 <Square className="h-4 w-4" />
               </Button>
             ) : (
@@ -288,7 +300,7 @@ export function ChatInterface() {
                 onClick={() => void send()}
                 size="icon"
                 disabled={!input.trim()}
-                aria-label="Ուղարկել"
+                aria-label={t('ai.send')}
               >
                 <SendHorizontal className="h-4 w-4" />
               </Button>
@@ -297,5 +309,5 @@ export function ChatInterface() {
         </div>
       </div>
     </div>
-  );
+  )
 }

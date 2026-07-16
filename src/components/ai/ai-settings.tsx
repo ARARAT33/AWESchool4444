@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Plus, Sparkles, RotateCcw, KeyRound, Layers } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Plus, Sparkles, RotateCcw, KeyRound, Layers, Loader2 } from "lucide-react";
 import { useAiConfig, DEFAULT_SYSTEM_PROMPT } from "@/lib/ai/use-ai-config";
 import { PROVIDER_PRESETS, PROVIDER_ORDER } from "@/lib/ai/providers";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
@@ -35,10 +34,12 @@ export function AiSettings() {
 
   const [tab, setTab] = useState("apis");
 
+  // Ensure the component waits for hydration before rendering content that relies on local storage
   if (!hydrated) {
     return (
       <div className="flex h-64 items-center justify-center text-muted-foreground">
-        Բեռնվում է…
+        <Loader2 className="h-8 w-8 animate-spin text-violet-500" />
+        <span className="ml-2">Բեռնվում է…</span>
       </div>
     );
   }

@@ -1,12 +1,14 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { SubjectGrid } from '@/components/subject-grid'
 import { LessonList } from '@/components/lesson-list'
 import { LessonView } from '@/components/lesson-view'
 import { ExamView } from '@/components/exam-view'
 import { SettingsPanel } from '@/components/settings-panel'
 import { FileExportImport } from '@/components/file-export-import'
+import { AIChat } from '@/components/ai/ai-chat'
+import { AiSettings } from '@/components/ai/ai-settings'
 import { GuidesPage } from '@/components/guides-page'
 import { GamesPage } from '@/components/games-page'
 import { UniversityBook } from '@/components/university-book'
@@ -20,7 +22,8 @@ import { generateUserId, generateShareCode, importSignedData } from '@/lib/data-
 import {
   Trophy, Flame, Star, Zap, Award, BookOpen,
   RefreshCw, Clock, Target, HelpCircle,
-  Settings, User, Target as TargetIcon, Camera, Share2, FileUp, Menu
+  Settings, Share2, FileUp, Menu, ArrowLeft,
+  Bot
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useThemeAndFont } from '@/hooks/use-theme-font'
@@ -36,6 +39,8 @@ type View =
   | { type: 'guides' }
   | { type: 'games' }
   | { type: 'game', subjectId: string }
+  | { type: 'ai' }
+  | { type: 'ai-settings' }
 
 const AVATARS = ['🦊', '🐼', '🦁', '🐯', '🦄', '🐸', '🐵', '🐰', '🐱', '🐶',
   '🦉', '🐙', '🦋', '🐢', '🦜', '🐲', '🦕', '🐬', '🦚', '🌟']
@@ -53,19 +58,60 @@ export default function Home() {
     setLastVisitedSubject,
     userId, shareCode, setUserId, setShareCode,
     dailyGoal, dailyProgress, lastGoalDate, recentlyViewed,
-    resetDailyProgress,
+    resetDailyProgress, isLessonUnlocked
   } = useProgressStore()
 
   useThemeAndFont()
   const { t, tText } = useTranslation()
 
+  const totalLessons = useMemo(() => {
+    if (!subjects || !Array.isArray(subjects)) return 0;
+    return subjects.reduce((sum, s) => {
+      return sum + (s?.lessons?.length || 0);
+    }, 0);
+  }, [subjects]);
+
+  // Արագ որոնման համար ստեղծում ենք դասերի քարտեզ (Map)
+  const lessonLookup = useMemo(() => {
+    const map = new Map<string, { subjectId: string; icon: string; title: string }>()
+    subjects?.forEach(s => {
+      s.lessons?.forEach(l => map.set(l.id, { subjectId: s.id, icon: l.icon, title: l.title }))
+    })
+    return map
+  }, [subjects])
+
+  const completedCount = useMemo(() => {
+    return Object.keys(completedLessons || {}).filter(
+      id => (completedLessons?.[id] ?? 0) >= 60
+    ).length;
+  }, [completedLessons]);
+
+  const shareProgress = async () => {
+    try {
+      toast.info(t('share.creating'))
+      const summary = `🎓 AWESchool - ${userName}\n\n📊 ${t('share.summary')}:\n✅ ${t('share.completed_lessons')}: ${completedCount}\n🔥 ${t('share.streak')}: ${streak}\n⭐ ${t('share.points')}: ${totalPoints}\n🏆 ${t('share.achievements')}: ${achievements.length}\n📚 ${t('share.total_lessons')}: ${totalLessons}\n⏱️ ${t('share.study_time')}: ${Math.floor(totalStudyTime / 60)}h ${totalStudyTime % 60}m`
+      
+      if (navigator.share) {
+        await navigator.share({ title: `AWESchool - ${userName}`, text: summary })
+      } else {
+        await navigator.clipboard.writeText(summary)
+        toast.success(t('share.copied'))
+      }
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') {
+        console.error('Sharing failed:', err)
+      }
+    }
+  }
+
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setMounted(true)
+    setMounted(true)
+    
+    const today = new Date().toDateString()
+    if (lastGoalDate !== today) {
       resetDailyProgress()
-    }, 0)
-    return () => clearTimeout(timer)
-  }, [])
+    }
+  }, [lastGoalDate, resetDailyProgress])
 
   useEffect(() => {
     if (mounted && userName && !userId) {
@@ -82,16 +128,18 @@ export default function Home() {
     return <WelcomeScreen setUserName={setUserName} setAvatar={setAvatar} avatar={avatar} />
   }
 
-  if (view.type === 'guides') {
-    return <GuidesPage onBack={() => setView({ type: 'home' })} />
-  }
-
-  if (view.type === 'games') {
-    return <GamesPage onBack={() => setView({ type: 'home' })} onPlay={(subjectId) => setView({ type: 'game', subjectId })} />
-  }
-
-  if (view.type === 'game') {
-    return <GamesPage subjectId={view.subjectId} onBack={() => setView({ type: 'games' })} onPlay={() => {}} />
+  // Render non-dashboard views early
+  if (view.type === 'guides') return <GuidesPage onBack={() => setView({ type: 'home' })} />;
+  if (view.type === 'games') return <GamesPage onBack={() => setView({ type: 'home' })} onPlay={(id) => setView({ type: 'game', subjectId: id })} />;
+  if (view.type === 'game') return <GamesPage subjectId={view.subjectId} onBack={() => setView({ type: 'games' })} onPlay={() => {}} />;
+  if (view.type === 'ai') return <AIChat onBack={() => setView({ type: 'home' })} />;
+  if (view.type === 'ai-settings') {
+    return (
+      <div className="min-h-screen bg-slate-50">
+        <Button variant="ghost" onClick={() => setView({ type: 'home' })} className="m-4 gap-2"><ArrowLeft className="w-4 h-4"/> Հետ</Button>
+        <AiSettings />
+      </div>
+    );
   }
 
   if (view.type === 'university') {
@@ -112,10 +160,6 @@ export default function Home() {
 
   // Գլխավոր էջ
   if (view.type === 'home') {
-    const totalLessons = subjects.reduce((sum, s) => sum + s.lessons.length, 0)
-    const completedCount = Object.keys(completedLessons).filter(
-      id => completedLessons[id] >= 60
-    ).length
     const studyHours = Math.floor(totalStudyTime / 60)
     const studyMinutes = totalStudyTime % 60
 
@@ -151,6 +195,10 @@ export default function Home() {
       
       <FileExportImport variant="buttons" />
       
+      <Button variant="ghost" size="sm" onClick={() => setView({ type: 'ai' })} title="AI Ուսուցիչ" className="hover:bg-violet-100/50 transition-colors">
+        <Bot className="w-5 h-5 text-indigo-600" />
+      </Button>
+
       <Button variant="ghost" size="sm" onClick={() => setView({ type: 'games' })} title="Խաղեր" className="hover:bg-violet-100/50 transition-colors font-bold text-violet-700">
         Խաղեր
       </Button>
@@ -159,18 +207,7 @@ export default function Home() {
         <HelpCircle className="w-5 h-5 text-violet-600" />
       </Button>
       
-      <Button variant="ghost" size="sm" onClick={async () => {
-        try {
-          toast.info(t('share.creating'))
-          const summary = `🎓 AWESchool - ${userName}\n\n📊 ${t('share.summary')}:\n✅ ${t('share.completed_lessons')}: ${Object.keys(completedLessons).filter(id => completedLessons[id] >= 60).length}\n🔥 ${t('share.streak')}: ${streak}\n⭐ ${t('share.points')}: ${totalPoints}\n🏆 ${t('share.achievements')}: ${achievements.length}\n📚 ${t('share.total_lessons')}: ${totalLessons}\n⏱️ ${t('share.study_time')}: ${Math.floor(totalStudyTime / 60)}h ${totalStudyTime % 60}m`
-          if (navigator.share) {
-            await navigator.share({ title: `AWESchool - ${userName}`, text: summary })
-          } else {
-            await navigator.clipboard.writeText(summary)
-            toast.success(t('share.copied'))
-          }
-        } catch {}
-      }} title={t('share.button')} className="hover:bg-blue-100/50 transition-colors">
+      <Button variant="ghost" size="sm" onClick={shareProgress} title={t('share.button')} className="hover:bg-blue-100/50 transition-colors">
         <Share2 className="w-5 h-5 text-blue-600" />
       </Button>
       
@@ -201,11 +238,13 @@ export default function Home() {
           <DropdownMenuItem onClick={() => setView({ type: 'guides' })} className="gap-2 font-medium cursor-pointer">
             <HelpCircle className="h-4 w-4 text-violet-500" /> {t('guides.title')}
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={async () => {
-             const summary = `🎓 AWESchool - ${userName}\n\n📊 ${t('share.summary')}:\n✅ ${t('share.completed_lessons')}: ${Object.keys(completedLessons).filter(id => completedLessons[id] >= 60).length}\n🔥 ${t('share.streak')}: ${streak}\n⭐ ${t('share.points')}: ${totalPoints}\n🏆 ${t('share.achievements')}: ${achievements.length}\n📚 ${t('share.total_lessons')}: ${totalLessons}\n⏱️ ${t('share.study_time')}: ${Math.floor(totalStudyTime / 60)}h ${totalStudyTime % 60}m`
-             if (navigator.share) await navigator.share({ title: `AWESchool - ${userName}`, text: summary })
-             else { await navigator.clipboard.writeText(summary); toast.success(t('share.copied')) }
-          }} className="gap-2 font-medium cursor-pointer">
+          <DropdownMenuItem onClick={() => setView({ type: 'ai' })} className="gap-2 font-medium cursor-pointer">
+            <Bot className="h-4 w-4 text-indigo-500" /> AI Ուսուցիչ
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setView({ type: 'ai-settings' })} className="gap-2 font-medium cursor-pointer">
+            <Settings className="h-4 w-4 text-slate-500" /> AI Կարգավորումներ
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => { shareProgress() }} className="gap-2 font-medium cursor-pointer">
             <Share2 className="h-4 w-4 text-blue-500" /> {t('share.button')}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setView({ type: 'games' })} className="gap-2 font-medium cursor-pointer">
@@ -299,7 +338,7 @@ export default function Home() {
             <Card className="p-4 md:p-6 bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
               <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
                 <div className="flex items-center gap-3">
-                  <TargetIcon className="w-6 h-6 text-green-600" />
+                  <Target className="w-6 h-6 text-green-600" />
                   <div>
                     <div className="text-sm text-gray-500">{t('daily_goal')}</div>
                     <div className="font-bold text-gray-800">
@@ -338,23 +377,18 @@ export default function Home() {
               </h3>
               <div className="flex flex-wrap gap-2">
                 {recentlyViewed.slice(0, 5).map(lessonId => {
-                  // Գտնել դասը և առարկան
-                  for (const subject of subjects) {
-                    const lesson = subject.lessons.find(l => l.id === lessonId)
-                    if (lesson) {
-                      return (
-                        <button
-                          key={lessonId}
-                          onClick={() => setView({ type: 'lesson', subjectId: subject.id, lessonId })}
-                          className="flex items-center gap-2 bg-white border border-gray-200 px-3 py-1.5 rounded-full text-xs md:text-sm hover:bg-gray-50 hover:border-violet-300 transition-colors"
-                        >
-                          <span>{lesson.icon}</span>
-                          <span className="truncate max-w-[120px]">{lesson.title}</span>
-                        </button>
-                      )
-                    }
-                  }
-                  return null
+                  const data = lessonLookup.get(lessonId)
+                  if (!data) return null
+                  return (
+                    <button
+                      key={lessonId}
+                      onClick={() => setView({ type: 'lesson', subjectId: data.subjectId, lessonId })}
+                      className="flex items-center gap-2 bg-white border border-gray-200 px-3 py-1.5 rounded-full text-xs md:text-sm hover:bg-gray-50 hover:border-violet-300 transition-colors"
+                    >
+                      <span>{data.icon}</span>
+                      <span className="truncate max-w-[120px]">{data.title}</span>
+                    </button>
+                  )
                 })}
               </div>
             </motion.div>
@@ -503,8 +537,7 @@ export default function Home() {
       setView({ type: 'home' })
       return null
     }
-    const { isLessonUnlocked } = useProgressStore.getState()
-    const unlocked = isLessonUnlocked(subject.id, lesson.id, lesson.order)
+    const unlocked = isLessonUnlocked?.(subject.id, lesson.id, lesson.order) ?? false
     const nextLesson = subject.lessons.find(l => l.order === lesson.order + 1)
 
     return (
