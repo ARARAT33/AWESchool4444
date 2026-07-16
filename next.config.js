@@ -1,14 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Next.js 16-ի և Turbopack-ի համար մաքուր կոնֆիգուրացիա
+  // Next.js-ը ավտոմատ կերպով կառավարում է Turbopack-ի արմատական թղթապանակը:
+  // Հարաբերական ուղի նշելը կարող է խնդիրներ առաջացնել build միջավայրում:
   reactStrictMode: true,
   logging: {
     fetches: { fullUrl: true }
   },
-  // Հստակ նշել Turbopack-ի արմատական թղթապանակը
-  turbopack: {
-    root: './', // Սա նշանակում է ընթացիկ թղթապանակը, որտեղ գտնվում է next.config.js-ը
-  }
 }
 
 module.exports = nextConfig
