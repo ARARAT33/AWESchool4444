@@ -468,9 +468,9 @@ export default function Home() {
         </main>
 
         <footer className="mt-auto py-4 md:py-6 text-center text-xs md:text-sm text-gray-500 px-4">
-          <p>{t('footer.copyright')}</p>
+          <p>© 2026 AWESchool Բոլոր իրավունքները պաշտպանված են</p>
           <p className="mt-1">
-            💻 {t('footer.tagline')} 🌟
+          💻 Սովորիր, ստեղծիր և կառուցիր քո ապագան 🌟
           </p>
         </footer>
       </div>
