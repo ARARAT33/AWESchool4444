@@ -21,9 +21,9 @@ const notoArmenian = Noto_Sans_Armenian({
 });
 
 export const metadata: Metadata = {
-  title: "AWE — AI ուսուցիչ և P2P մեսենջեր",
+  title: "AWESchool — Հայերեն ուսուցում",
   description:
-    "Կցիր քո սեփական AI API բանալին և զրուցիր ուսուցչի հետ։ Անվտանգ P2P մեսենջեր՝ ֆայլերով ու խմբերով։ Բոլոր տվյալները պահվում են միայն քո սարքում։",
+    "Հայերեն ուսուցողական հավելված՝ դպրոցական դասերով, վիկտորինաներով և խաղերով։",
   manifest: "/manifest.json",
 };
 
