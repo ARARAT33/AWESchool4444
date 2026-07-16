@@ -4,14 +4,11 @@ const nextConfig = {
   // Հարաբերական ուղի նշելը կարող է խնդիրներ առաջացնել build միջավայրում:
   reactStrictMode: true,
   logging: {
-    fetches: { fullUrl: true }
     fetches: {
       fullUrl: true,
     },
   },
-}
   poweredByHeader: false,
 };
 
-module.exports = nextConfig
 module.exports = nextConfig;
