@@ -251,7 +251,7 @@ const buildSubject = (seed: Seed): Subject => {
     const stageLessons = lessons.filter((lesson) => lesson.stage === stage)
     return { id: `${seed.id}-stage-${stage}`, stage, title: `${stage}-րդ փուլի ամփոփիչ քննություն`, questions: stageLessons.flatMap((lesson) => lesson.quiz).slice(0, 8), passPercent: 75, points: 100 } as StageExam
   })
-  return { ...seed, lessons, stageExams, examQuestions: lessons[0].quiz.concat(lessons[1].quiz).slice(0, 6) }
+  return { ...seed, lessons, stageExams, examQuestions: lessons.slice(0, 4).flatMap((lesson) => lesson.quiz).slice(0, 10) }
 }
 
 export const subjects = seeds.map(buildSubject)

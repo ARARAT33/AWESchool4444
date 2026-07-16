@@ -17,12 +17,21 @@ const challenges = [
   { title: 'FizzBuzz', task: 'Գրիր fizzBuzz(n) ֆունկցիան․ 3-ի բազմապատիկի համար վերադարձնի Fizz, 5-ի՝ Buzz, երկուսի՝ FizzBuzz, այլ դեպքում՝ թիվը որպես տող։', starter: 'function fizzBuzz(n) {\n  // գրիր կոդը այստեղ\n}', name: 'fizzBuzz', tests: [[3, 'Fizz'], [5, 'Buzz'], [15, 'FizzBuzz'], [7, '7']] },
   { title: 'Զանգվածի առավելագույնը', task: 'Գրիր arrayMax(numbers) ֆունկցիան, որը վերադարձնում է թվային զանգվածի ամենամեծ տարրը։', starter: 'function arrayMax(numbers) {\n  // գրիր կոդը այստեղ\n}', name: 'arrayMax', tests: [[[3, 8, 2], 8], [[-4, -1, -9], -1], [[7], 7]] },
   { title: 'Ֆակտորիալ', task: 'Գրիր factorial(n) ֆունկցիան՝ վերադարձնելով 0-ից մեծ ամբողջ թվի ֆակտորիալը։', starter: 'function factorial(n) {\n  // գրիր կոդը այստեղ\n}', name: 'factorial', tests: [[0, 1], [4, 24], [6, 720]] },
+  { title: 'Կրկնվող տարրերի հեռացում', task: 'Գրիր uniqueValues(items) ֆունկցիան, որը վերադարձնում է զանգվածի կրկնվող արժեքները մեկական անգամ։', starter: 'function uniqueValues(items) {\n  // գրիր կոդը այստեղ\n}', name: 'uniqueValues', tests: [[[1, 2, 1, 3], [1, 2, 3]], [['ա', 'ա', 'բ'], ['ա', 'բ']], [[], []]] },
+  { title: 'Բառերի հաշվիչ', task: 'Գրիր wordCount(text) ֆունկցիան, որը հաշվում է բացատներով բաժանված բառերի քանակը։', starter: 'function wordCount(text) {\n  // գրիր կոդը այստեղ\n}', name: 'wordCount', tests: [['Բարև աշխարհ', 2], ['մեկ երկու երեք', 3], ['', 0]] },
 ]
 
 const robotLevels = [
   { title: 'Սկսնակ ուղի', target: { x: 3, y: 0 }, obstacles: [] },
   { title: 'Պատնեշներով ուղի', target: { x: 3, y: 2 }, obstacles: [{ x: 1, y: 0 }, { x: 1, y: 1 }] },
   { title: 'Բարդ լաբիրինթոս', target: { x: 3, y: 3 }, obstacles: [{ x: 1, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 2, y: 2 }] },
+  { title: 'Քայլ 4', target: { x: 0, y: 4 }, obstacles: [{ x: 1, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 1 }] },
+  { title: 'Քայլ 5', target: { x: 3, y: 4 }, obstacles: [{ x: 1, y: 1 }, { x: 1, y: 2 }, { x: 2, y: 3 }] },
+  { title: 'Քայլ 6', target: { x: 2, y: 4 }, obstacles: [{ x: 0, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 2 }, { x: 1, y: 3 }] },
+  { title: 'Քայլ 7', target: { x: 1, y: 4 }, obstacles: [{ x: 1, y: 0 }, { x: 0, y: 2 }, { x: 2, y: 2 }] },
+  { title: 'Քայլ 8', target: { x: 3, y: 1 }, obstacles: [{ x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 2, y: 3 }] },
+  { title: 'Քայլ 9', target: { x: 0, y: 3 }, obstacles: [{ x: 0, y: 1 }, { x: 1, y: 1 }, { x: 1, y: 3 }, { x: 2, y: 2 }] },
+  { title: 'Վարպետ', target: { x: 3, y: 4 }, obstacles: [{ x: 1, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }] },
 ]
 
 export function GamesPage({ subjectId, onBack, onPlay }: { subjectId?: string; onBack: () => void; onPlay: (id: string) => void }) {
