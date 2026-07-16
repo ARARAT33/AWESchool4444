@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Armenian } from "next/font/google";
 import "./globals.css";
+import { Toaster } from "@/components/ui/sonner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,8 +19,23 @@ const notoArmenian = Noto_Sans_Armenian({
   weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
-export const runtime = "edge";
 
+export const metadata: Metadata = {
+  title: "AWE — AI ուսուցիչ և P2P մեսենջեր",
+  description:
+    "Կցիր քո սեփական AI API բանալին և զրուցիր ուսուցչի հետ։ Անվտանգ P2P մեսենջեր՝ ֆայլերով ու խմբերով։ Բոլոր տվյալները պահվում են միայն քո սարքում։",
+  manifest: "/manifest.json",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export default function RootLayout({
   children,
@@ -27,7 +43,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="hy" suppressHydrationWarning>
+    <html lang="hy" suppressHydrationWarning className="bg-background">
       <head>
         <meta name="format-detection" content="telephone=no" />
         <meta name="mobile-web-app-capable" content="yes" />
@@ -39,7 +55,8 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         {children}
-              </body>
+        <Toaster position="top-center" />
+      </body>
     </html>
   );
 }

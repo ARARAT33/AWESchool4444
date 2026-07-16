@@ -1,17 +1,17 @@
 {
-  "name": "Գիտելիքի Աշխարհ",
-  "short_name": "Գիտելիք",
-  "description": "Կրթական խաղ երեխաների համար",
+  "name": "AWE — AI ուսուցիչ և P2P մեսենջեր",
+  "short_name": "AWE",
+  "description": "Կցիր քո AI API բանալին և զրուցիր ուսուցչի հետ։ Անվտանգ P2P մեսենջեր։",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#7c3aed",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
   "orientation": "any",
   "lang": "hy",
-  "categories": ["education", "kids", "learning"],
+  "categories": ["education", "productivity", "communication"],
   "icons": [
     {
-      "src": "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
+      "src": "/logo.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
