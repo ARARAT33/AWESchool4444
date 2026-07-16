@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { subjects, getSubject, getLesson } from '@/lib/data/subjects'
+import { subjects, getSubject, getLesson, getStageExam } from '@/lib/data/subjects'
 import { useProgressStore } from '@/lib/store/progress'
 import { generateUserId, generateShareCode, importSignedData } from '@/lib/data-migration'
 import {
@@ -32,6 +32,7 @@ type View =
   | { type: 'subject', subjectId: string }
   | { type: 'lesson', subjectId: string, lessonId: string }
   | { type: 'exam', subjectId: string, lessonId: string }
+  | { type: 'stage-exam', subjectId: string, stage: number }
   | { type: 'university', subjectId: string }
   | { type: 'guides' }
   | { type: 'games' }
@@ -490,6 +491,7 @@ export default function Home() {
           subject={subject}
           onBack={() => setView({ type: 'home' })}
           onSelectLesson={(lessonId) => setView({ type: 'lesson', subjectId: subject.id, lessonId })}
+          onSelectStageExam={(stage) => setView({ type: 'stage-exam', subjectId: subject.id, stage })}
         />
       </div>
     )
@@ -544,6 +546,25 @@ export default function Home() {
               setView({ type: 'subject', subjectId: subject.id })
             }
           }}
+        />
+      </div>
+    )
+  }
+
+  if (view.type === 'stage-exam') {
+    const subject = getSubject(view.subjectId)
+    const stageExam = getStageExam(view.subjectId, view.stage)
+    if (!subject || !stageExam) {
+      setView({ type: 'home' })
+      return null
+    }
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-blue-50 p-3 md:p-6 py-6 md:py-8">
+        <ExamView
+          stageExam={stageExam}
+          subjectId={subject.id}
+          onCancel={() => setView({ type: 'subject', subjectId: subject.id })}
+          onComplete={() => setView({ type: 'subject', subjectId: subject.id })}
         />
       </div>
     )

@@ -9,7 +9,7 @@ export function exportSignedData() {
   const state = useProgressStore.getState()
   const data = {
     userName: state.userName, totalPoints: state.totalPoints, achievements: state.achievements, streak: state.streak,
-    completedLessons: state.completedLessons, avatar: state.avatar, favoriteLessons: state.favoriteLessons, bookmarks: state.bookmarks,
+    completedLessons: state.completedLessons, passedStageExams: state.passedStageExams, avatar: state.avatar, favoriteLessons: state.favoriteLessons, bookmarks: state.bookmarks,
     totalStudyTime: state.totalStudyTime, lastVisitedSubject: state.lastVisitedSubject, userId: state.userId, shareCode: state.shareCode,
     dailyGoal: state.dailyGoal, dailyProgress: state.dailyProgress, lastGoalDate: state.lastGoalDate, recentlyViewed: state.recentlyViewed,
   }
