@@ -56,11 +56,27 @@ export function ChatInterface() {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
+  
+  // Պահում ենք վերջին ստեղծված assistant-ի ID-ն streaming-ի համար
+  const [streamingId, setStreamingId] = useState<string | null>(null)
+  
   const abortRef = useRef<AbortController | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   const messages = active?.messages ?? []
+  
+  // 1. Պահում ենք հաղորդագրությունների վերջին վիճակը Ref-ում
+  const messagesRef = useRef<ChatMessage[]>([])
+  useEffect(() => {
+    messagesRef.current = messages
+  }, [messages])
+
+  // 2. Պահում ենք օգտատիրոջ տվյալները Ref-ում, որպեսզի `send`-ը չվերաստեղծվի դրանց փոփոխությունից
+  const studentInfoRef = useRef({ userName, totalPoints, streak, completedLessons })
+  useEffect(() => {
+    studentInfoRef.current = { userName, totalPoints, streak, completedLessons }
+  }, [userName, totalPoints, streak, completedLessons])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -92,6 +108,7 @@ export function ChatInterface() {
 
     setInput('')
     setBusy(true)
+    setStreamingId(assistantId)
     setMessages(convoId, (prev) => [...prev, userMsg, assistantMsg])
 
     const completedCount = Object.keys(completedLessons).length
@@ -101,7 +118,7 @@ export function ChatInterface() {
     - Streak: ${streak} օր
     - Ավարտված դասեր: ${completedCount}`
 
-    const turns = buildTurns(personalizedPrompt, [...messages, userMsg])
+    const turns = buildTurns(personalizedPrompt, [...messagesRef.current, userMsg])
     const controller = new AbortController()
     abortRef.current = controller
 
@@ -130,7 +147,7 @@ export function ChatInterface() {
         ),
       )
     } catch (err: any) {
-      if (err?.name === 'AbortError') {
+      if (err?.name === 'AbortError' || controller.signal.aborted) {
         setMessages(convoId, (prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -153,10 +170,12 @@ export function ChatInterface() {
       }
     } finally {
       setBusy(false)
+      setStreamingId(null)
       setStatus(null)
       abortRef.current = null
     }
-  }, [input, busy, currentSteps, ensureActive, systemPrompt, messages, setMessages, t])
+    // Այժմ կախվածությունները մաքուր են, և send-ը անտեղի չի վերաստեղծվի
+  }, [input, busy, currentSteps, ensureActive, systemPrompt, setMessages, t])
 
   function stop() {
     abortRef.current?.abort()
@@ -250,7 +269,7 @@ export function ChatInterface() {
         </header>
 
         {/* Messages */}
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
             {!hydrated ? (
               <p className="py-10 text-center text-muted-foreground">{t('ai.loading')}</p>
@@ -269,7 +288,7 @@ export function ChatInterface() {
                 <ChatMessageBubble
                   key={m.id}
                   message={m}
-                  streaming={busy && m.role === 'assistant' && m.id === messages[messages.length - 1]?.id}
+                  streaming={busy && m.role === 'assistant' && m.id === streamingId}
                 />
               ))
             )}

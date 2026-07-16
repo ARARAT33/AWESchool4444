@@ -25,13 +25,19 @@ export const metadata: Metadata = {
   description:
     "Կցիր քո սեփական AI API բանալին և զրուցիր ուսուցչի հետ։ Անվտանգ P2P մեսենջեր՝ ֆայլերով ու խմբերով։ Բոլոր տվյալները պահվում են միայն քո սարքում։",
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "AWESchool",
+  },
 };
 
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
-  ],
+  ], // Added colorScheme for better dark/light mode handling
+  colorScheme: "dark light",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

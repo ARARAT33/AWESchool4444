@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
@@ -19,6 +20,7 @@ import { GroupCard } from "./group-card";
 import { useTranslation } from "@/hooks/use-translation";
 
 export function AiSettings() {
+  const { t } = useTranslation();
   const {
     apis,
     groups,
@@ -44,6 +46,13 @@ export function AiSettings() {
       </div>
     );
   }
+
+  // Թարգմանությունների ապահով fallback տարբերակներ
+  const systemPromptLabel = t('ai.settings.system_prompt_label') !== 'ai.settings.system_prompt_label' 
+    ? t('ai.settings.system_prompt_label') 
+    : 'Ուսուցչի բնավորությունը (system prompt)';
+
+  const resetLabel = t('reset') !== 'reset' ? t('reset') : 'Վերականգնել';
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 pb-24 md:p-6">
@@ -126,16 +135,15 @@ export function AiSettings() {
 
           {apis.length === 0 ? (
             <Card className="border-dashed p-6 text-center text-sm text-muted-foreground">
-              Նախ ավելացրու գոնե մեկ API «API-ներ» բաժնում։
+              {t('ai.settings.add_api_first')}
             </Card>
           ) : groups.length === 0 ? (
             <Card className="flex flex-col items-center gap-3 border-dashed p-8 text-center">
               <Layers className="h-8 w-8 text-muted-foreground" />
               <div>
-                <p className="font-medium">Խմբեր դեռ չկան</p>
+                <p className="font-medium">{t('ai.settings.no_groups')}</p>
                 <p className="text-sm text-muted-foreground text-pretty">
-                  Ստեղծիր խումբ և ավելացրու մի քանի API հերթականությամբ։ Եթե առաջինը սահմանաչափի
-                  հասնի կամ սխալ տա, հարցումն ինքնաշխատ կանցնի հաջորդին։
+                  {t('ai.settings.create_group_desc')}
                 </p>
               </div>
             </Card>
@@ -156,13 +164,13 @@ export function AiSettings() {
         <TabsContent value="prompt" className="mt-4 flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="system-prompt">Ուսուցչի բնավորությունը (system prompt)</Label>
+              <Label htmlFor="system-prompt">{systemPromptLabel}</Label>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setSystemPrompt(DEFAULT_SYSTEM_PROMPT)}
               >
-                <RotateCcw className="mr-1 h-4 w-4" /> Վերականգնել
+                <RotateCcw className="mr-1 h-4 w-4" /> {resetLabel}
               </Button>
             </div>
             <Textarea
