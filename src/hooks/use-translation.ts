@@ -68,3 +68,7 @@ export function useTranslation() {
 
   return { t, tText }
 }
+export const useTranslation = () => ({
+  t: (key: string) => key, // Mock translation function
+  tText: (text: string) => text, // Mock text translation function
+});
