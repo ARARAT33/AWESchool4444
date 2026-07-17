@@ -1,758 +1,616 @@
 'use client'
 
-export const runtime = 'edge'
-
-import { useState, useEffect, useRef, useMemo } from 'react'
-import { SubjectGrid } from '@/components/subject-grid'
-import { LessonList } from '@/components/lesson-list'
-import { LessonView } from '@/components/lesson-view'
-import { ExamView } from '@/components/exam-view'
-import { SettingsPanel } from '@/components/settings-panel'
-import { FileExportImport } from '@/components/file-export-import'
-import { AIChat } from '@/components/ai/ai-chat'
-import { AiSettings } from '@/components/ai/ai-settings'
-import { GuidesPage } from '@/components/guides-page'
-import { GamesPage } from '@/components/games-page'
-import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { subjects, getSubject, getLesson } from '@/lib/data/subjects'
-import { useProgressStore } from '@/lib/store/progress'
-import { generateUserId, generateShareCode, importSignedData } from '@/lib/data-migration'
-import {
-  Trophy, Flame, Star, Zap, Award, BookOpen,
-  RefreshCw, Clock, Target, HelpCircle,
-  Settings, Share2, FileUp, Menu, ArrowLeft,
-  Bot
-} from 'lucide-react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion } from 'framer-motion'
-import { useThemeAndFont } from '@/hooks/use-theme-font'
-import { useTranslation } from '@/hooks/use-translation'
 import { toast } from 'sonner'
+import {
+  Plus, MessageSquare, Trash2, Settings, Share2,
+  Download, Upload, Bot, Menu, ArrowLeft, Users, Copy, Check
+} from 'lucide-react'
+import { useConversations } from '@/lib/ai/use-conversations'
+import { useProgressStore } from '@/lib/store/progress'
+import { ChatInterface } from '@/components/ai/chat-interface'
+import { AiSettings } from '@/components/ai/ai-settings'
+import { encryptData, decryptData } from '@/lib/crypto'
+import { P2PManager } from '@/lib/p2p'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Card } from '@/components/ui/card'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
+import { useTranslation } from '@/hooks/use-translation'
 
-type View =
-  | { type: 'home' }
-  | { type: 'subject', subjectId: string }
-  | { type: 'lesson', subjectId: string, lessonId: string }
-  | { type: 'exam', subjectId: string, lessonId: string }
-  | { type: 'university', subjectId: string }
-  | { type: 'guides' }
-  | { type: 'games' }
-  | { type: 'game', subjectId: string }
-  | { type: 'ai' }
-  | { type: 'ai-settings' }
-
-// Mock data if missing to prevent build crash
-const subjectsStub: any[] = [];
-const getSubjectStub = (id: string) => null;
-const getLessonStub = (sid: string, lid: string) => null;
-
-const AVATARS = ['🦊', '🐼', '🦁', '🐯', '🦄', '🐸', '🐵', '🐰', '🐱', '🐶',
-  '🦉', '🐙', '🦋', '🐢', '🦜', '🐲', '🦕', '🐬', '🦚', '🌟']
+type View = 'chat' | 'settings' | 'p2p'
 
 export default function Home() {
-  const [view, setView] = useState<View>({ type: 'home' })
+  const { t } = useTranslation()
+  const { userName, avatar, setUserName, setAvatar } = useProgressStore()
+  const { conversations, activeId, setActiveId, createConversation, deleteConversation } = useConversations()
+
+  const [view, setView] = useState<View>('chat')
   const [mounted, setMounted] = useState(false)
-  const {
-    userName, setUserName,
-    totalPoints, achievements, streak,
-    completedLessons, resetProgress,
-    avatar, setAvatar,
-    favoriteLessons, bookmarks,
-    totalStudyTime, lastVisitedSubject,
-    setLastVisitedSubject,
-    userId, shareCode, setUserId, setShareCode,
-    dailyGoal, dailyProgress, lastGoalDate, recentlyViewed,
-    resetDailyProgress, isLessonUnlocked
-  } = useProgressStore()
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [p2pOpen, setP2pOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [p2pMode, setP2pMode] = useState<'create' | 'join'>('create')
+  const [p2pRoomId, setP2pRoomId] = useState('')
+  const [p2pStatus, setP2pStatus] = useState<string>('idle')
+  const [exportPassword, setExportPassword] = useState('')
+  const [importPassword, setImportPassword] = useState('')
+  const [importData, setImportData] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [shareKey, setShareKey] = useState('')
 
-  useThemeAndFont()
-  const { t, tText } = useTranslation()
+  const p2pRef = useRef<P2PManager | null>(null)
 
-  const totalLessons = useMemo(() => {
-    const data = (typeof subjects !== 'undefined' ? subjects : subjectsStub);
-    if (!data || !Array.isArray(data)) return 0;
-    return data.reduce((sum, s) => {
-      return sum + (s?.lessons?.length || 0);
-    }, 0);
-  }, []);
-
-  // Արագ որոնման համար ստեղծում ենք դասերի քարտեզ (Map)
-  const lessonLookup = useMemo(() => {
-    const map = new Map<string, { subjectId: string; icon: string; title: string }>()
-    (typeof subjects !== 'undefined' ? subjects : subjectsStub)?.forEach(s => {
-      s.lessons?.forEach(l => map.set(l.id, { subjectId: s.id, icon: l.icon, title: l.title }))
-    })
-    return map
+  useEffect(() => {
+    setMounted(true)
   }, [])
 
-  const completedCount = useMemo(() => {
-    return Object.keys(completedLessons || {}).filter(
-      id => (completedLessons?.[id] ?? 0) >= 60
-    ).length;
-  }, [completedLessons]);
+  const handleStart = (name: string, selectedAvatar: string) => {
+    setAvatar(selectedAvatar)
+    setUserName(name)
+  }
 
-  const shareProgress = async () => {
+  const handleCreateChat = useCallback(() => {
+    createConversation()
+    setView('chat')
+  }, [createConversation])
+
+  const handleDeleteChat = useCallback((id: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    deleteConversation(id)
+  }, [deleteConversation])
+
+  const handleExportConversations = async () => {
+    if (!exportPassword) {
+      toast.error(t('file.password_required') || 'Password is required')
+      return
+    }
     try {
-      toast.info(t('share.creating'))
-      const summary = `🎓 AWESchool - ${userName}\n\n📊 ${t('share.summary')}:\n✅ ${t('share.completed_lessons')}: ${completedCount}\n🔥 ${t('share.streak')}: ${streak}\n⭐ ${t('share.points')}: ${totalPoints}\n🏆 ${t('share.achievements')}: ${achievements.length}\n📚 ${t('share.total_lessons')}: ${totalLessons}\n⏱️ ${t('share.study_time')}: ${Math.floor(totalStudyTime / 60)}h ${totalStudyTime % 60}m`
-      
-      if (navigator.share) {
-        await navigator.share({ title: `AWESchool - ${userName}`, text: summary })
+      const data = JSON.stringify({ conversations, exportedAt: Date.now() })
+      const encrypted = await encryptData(data, exportPassword)
+      const blob = new Blob([encrypted], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `awe-chats-${new Date().toISOString().slice(0,10)}.json`
+      a.click()
+      URL.revokeObjectURL(url)
+      toast.success(t('file.exported') || 'Exported successfully')
+      setExportOpen(false)
+      setExportPassword('')
+    } catch (err) {
+      toast.error(t('file.export_error') || 'Export failed')
+    }
+  }
+
+  const handleExportSettings = async () => {
+    if (!exportPassword) {
+      toast.error(t('file.password_required') || 'Password is required')
+      return
+    }
+    try {
+      const aiConfig = localStorage.getItem('ai-config-storage')
+      const data = JSON.stringify({ settings: JSON.parse(aiConfig || '{}'), exportedAt: Date.now() })
+      const encrypted = await encryptData(data, exportPassword)
+      const blob = new Blob([encrypted], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `awe-settings-${new Date().toISOString().slice(0,10)}.json`
+      a.click()
+      URL.revokeObjectURL(url)
+      toast.success(t('file.exported') || 'Exported successfully')
+      setExportOpen(false)
+      setExportPassword('')
+    } catch (err) {
+      toast.error(t('file.export_error') || 'Export failed')
+    }
+  }
+
+  const handleImportConversations = async () => {
+    if (!importPassword || !importData) {
+      toast.error(t('file.password_required') || 'Password and data are required')
+      return
+    }
+    try {
+      const decrypted = await decryptData(importData, importPassword)
+      const data = JSON.parse(decrypted)
+      if (data.conversations && Array.isArray(data.conversations)) {
+        const current = localStorage.getItem('ai-conversations-storage')
+        if (current) {
+          const parsed = JSON.parse(current)
+          const existingIds = new Set(parsed.state.conversations.map((c: any) => c.id))
+          const newConversations = data.conversations.filter((c: any) => !existingIds.has(c.id))
+          parsed.state.conversations = [...newConversations, ...parsed.state.conversations]
+          localStorage.setItem('ai-conversations-storage', JSON.stringify(parsed))
+          toast.success(t('file.imported') || 'Imported successfully')
+          setTimeout(() => window.location.reload(), 500)
+        }
       } else {
-        await navigator.clipboard.writeText(summary)
-        toast.success(t('share.copied'))
+        toast.error(t('file.invalid') || 'Invalid data format')
       }
     } catch (err) {
-      if ((err as Error).name !== 'AbortError') {
-        console.error('Sharing failed:', err)
+      toast.error(t('file.decrypt_error') || 'Decryption failed. Wrong password?')
+    }
+  }
+
+  const handleImportSettings = async () => {
+    if (!importPassword || !importData) {
+      toast.error(t('file.password_required') || 'Password and data are required')
+      return
+    }
+    try {
+      const decrypted = await decryptData(importData, importPassword)
+      const data = JSON.parse(decrypted)
+      if (data.settings) {
+        localStorage.setItem('ai-config-storage', JSON.stringify(data.settings))
+        toast.success(t('file.imported') || 'Imported successfully')
+        setTimeout(() => window.location.reload(), 500)
+      } else {
+        toast.error(t('file.invalid') || 'Invalid data format')
       }
+    } catch (err) {
+      toast.error(t('file.decrypt_error') || 'Decryption failed. Wrong password?')
+    }
+  }
+
+  const handleCreateP2P = async () => {
+    try {
+      const manager = new P2PManager()
+      p2pRef.current = manager
+      manager.onStatusChange = setP2pStatus
+      manager.onMessage = (data) => {
+        if (data.type === 'chat' && data.payload) {
+          toast.info(`Peer: ${data.payload.content}`)
+        }
+      }
+      const roomId = await manager.createRoom()
+      setP2pRoomId(roomId)
+      setShareKey(roomId)
+    } catch (err) {
+      toast.error('Failed to create P2P room')
+    }
+  }
+
+  const handleJoinP2P = async () => {
+    if (!p2pRoomId) return
+    try {
+      const manager = new P2PManager()
+      p2pRef.current = manager
+      manager.onStatusChange = setP2pStatus
+      manager.onMessage = (data) => {
+        if (data.type === 'chat' && data.payload) {
+          toast.info(`Peer: ${data.payload.content}`)
+        }
+      }
+      await manager.joinRoom(p2pRoomId)
+    } catch (err) {
+      toast.error('Failed to join P2P room')
+    }
+  }
+
+  const handleCopyRoomId = async () => {
+    try {
+      await navigator.clipboard.writeText(p2pRoomId)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+      toast.success('Room ID copied')
+    } catch {
+      toast.error('Failed to copy')
+    }
+  }
+
+  const handleShareChat = () => {
+    if (navigator.share) {
+      navigator.share({
+        title: 'AWESchool Chat',
+        text: `Join my AI chat: ${shareKey || p2pRoomId}`,
+      })
+    } else {
+      handleCopyRoomId()
     }
   }
 
   useEffect(() => {
-    setMounted(true)
-    
-    const today = new Date().toDateString()
-    if (lastGoalDate !== today) {
-      resetDailyProgress()
+    return () => {
+      p2pRef.current?.destroy()
     }
-  }, [lastGoalDate, resetDailyProgress])
-
-  useEffect(() => {
-    if (mounted && userName && !userId) {
-      setUserId(generateUserId())
-      setShareCode(generateShareCode())
-    }
-  }, [mounted, userName, userId, setUserId, setShareCode])
+  }, [])
 
   if (!mounted) {
     return null
   }
 
   if (!userName) {
-    return <WelcomeScreen setUserName={setUserName} setAvatar={setAvatar} avatar={avatar} />
+    return <WelcomeScreen onStart={handleStart} />
   }
 
-  // Render non-dashboard views early
-  if (view.type === 'guides') return <GuidesPage onBack={() => setView({ type: 'home' })} />;
-  if (view.type === 'games') return <GamesPage onBack={() => setView({ type: 'home' })} onPlay={(id) => setView({ type: 'game', subjectId: id })} />;
-  if (view.type === 'game') return <GamesPage subjectId={view.subjectId} onBack={() => setView({ type: 'games' })} onPlay={() => {}} />;
-  if (view.type === 'ai') return <AIChat onBack={() => setView({ type: 'home' })} />;
-  if (view.type === 'ai-settings') {
-    return (
-      <div className="min-h-screen bg-slate-50">
-        <Button variant="ghost" onClick={() => setView({ type: 'home' })} className="m-4 gap-2"><ArrowLeft className="w-4 h-4"/> Հետ</Button>
-        <AiSettings />
-      </div>
-    );
-  }
-
-  if (view.type === 'university') {
-    const subject = getSubject(view.subjectId)
-    if (!subject) {
-      setView({ type: 'home' })
-      return null
-    }
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-purple-50 p-3 md:p-6 py-6 md:py-8">
-        <UniversityBook
-          subject={subject}
-          onBack={() => setView({ type: 'subject', subjectId: subject.id })}
-        />
-      </div>
-    )
-  }
-
-  // Գլխավոր էջ
-  if (view.type === 'home') {
-    const studyHours = Math.floor(totalStudyTime / 60)
-    const studyMinutes = totalStudyTime % 60
-
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-blue-50">
-        {/* Վերնագիր */}
-        
-<header className="bg-white/70 backdrop-blur-lg border-b border-white/20 sticky top-0 z-50 shadow-sm">
-  <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-    <div className="flex items-center gap-3">
-      <div className="text-3xl filter drop-shadow-md">{avatar || '🎓'}</div>
-      <div>
-        <h1 className="text-xl font-extrabold bg-gradient-to-r from-violet-600 via-fuchsia-600 to-indigo-600 bg-clip-text text-transparent">
-          AWESchool
-        </h1>
-      </div>
-    </div>
-    
-    {/* Desktop Menu */}
-    <div className="hidden md:flex items-center gap-3">
-      <div className="flex items-center gap-1.5 text-sm bg-orange-100/80 px-3 py-1.5 rounded-full shadow-inner border border-orange-200/50" title={t('stats.streak')}>
-        <Flame className="w-4 h-4 text-orange-500 animate-pulse" />
-        <span className="font-bold text-orange-700">{streak}</span>
-      </div>
-      <div className="flex items-center gap-1.5 text-sm bg-violet-100/80 px-3 py-1.5 rounded-full shadow-inner border border-violet-200/50" title={t('stats.points')}>
-        <Star className="w-4 h-4 text-violet-500" />
-        <span className="font-bold text-violet-700">{totalPoints}</span>
-      </div>
-      <div className="flex items-center gap-1.5 text-sm bg-emerald-100/80 px-3 py-1.5 rounded-full shadow-inner border border-emerald-200/50" title={t('stats.lessons')}>
-        <Trophy className="w-4 h-4 text-emerald-600" />
-        <span className="font-bold text-emerald-700">{completedCount}</span>
-      </div>
-      
-      <FileExportImport variant="buttons" />
-      
-      <Button variant="ghost" size="sm" onClick={() => setView({ type: 'ai' })} title="AI Ուսուցիչ" className="hover:bg-violet-100/50 transition-colors">
-        <Bot className="w-5 h-5 text-indigo-600" />
-      </Button>
-
-      <Button variant="ghost" size="sm" onClick={() => setView({ type: 'games' })} title="Խաղեր" className="hover:bg-violet-100/50 transition-colors font-bold text-violet-700">
-        Խաղեր
-      </Button>
-      
-      <Button variant="ghost" size="sm" onClick={() => setView({ type: 'guides' })} title={t('guides.title')} className="hover:bg-violet-100/50 transition-colors">
-        <HelpCircle className="w-5 h-5 text-violet-600" />
-      </Button>
-      
-      <Button variant="ghost" size="sm" onClick={shareProgress} title={t('share.button')} className="hover:bg-blue-100/50 transition-colors">
-        <Share2 className="w-5 h-5 text-blue-600" />
-      </Button>
-      
-      <SettingsPanel />
-      
-      <div className="text-sm font-semibold text-slate-700 pl-2 border-l border-slate-200">
-        {userName} 👋
-      </div>
-    </div>
-
-    {/* Mobile Menu */}
-    <div className="flex md:hidden items-center gap-2">
-      <div className="flex items-center gap-1 text-xs bg-orange-100/80 px-2 py-1 rounded-full border border-orange-200/50">
-        <Flame className="w-3 h-3 text-orange-500 animate-pulse" />
-        <span className="font-bold text-orange-700">{streak}</span>
-      </div>
-      <div className="flex items-center gap-1 text-xs bg-violet-100/80 px-2 py-1 rounded-full border border-violet-200/50">
-        <Star className="w-3 h-3 text-violet-500" />
-        <span className="font-bold text-violet-700">{totalPoints}</span>
-      </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full bg-slate-100/50">
-            <Menu className="h-4 w-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56 bg-white/90 backdrop-blur-xl border border-white/40 shadow-2xl">
-          <DropdownMenuItem onClick={() => setView({ type: 'guides' })} className="gap-2 font-medium cursor-pointer">
-            <HelpCircle className="h-4 w-4 text-violet-500" /> {t('guides.title')}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setView({ type: 'ai' })} className="gap-2 font-medium cursor-pointer">
-            <Bot className="h-4 w-4 text-indigo-500" /> AI Ուսուցիչ
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setView({ type: 'ai-settings' })} className="gap-2 font-medium cursor-pointer">
-            <Settings className="h-4 w-4 text-slate-500" /> AI Կարգավորումներ
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => { shareProgress() }} className="gap-2 font-medium cursor-pointer">
-            <Share2 className="h-4 w-4 text-blue-500" /> {t('share.button')}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setView({ type: 'games' })} className="gap-2 font-medium cursor-pointer">
-            <Trophy className="h-4 w-4 text-emerald-500" /> Խաղեր
-          </DropdownMenuItem>
-          <div className="p-2 border-t mt-1">
-             <SettingsPanel />
-             <div className="mt-2 text-xs font-semibold text-center text-slate-500">{userName}</div>
+  return (
+    <div className="flex h-screen bg-background">
+      {/* Desktop Sidebar */}
+      <aside className="hidden w-72 shrink-0 border-r border-border md:flex md:flex-col">
+        <div className="p-4 border-b border-border">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="text-3xl">{avatar || '🎓'}</div>
+            <div>
+              <h1 className="text-lg font-bold bg-gradient-to-r from-violet-600 to-purple-600 bg-clip-text text-transparent">
+                AWESchool
+              </h1>
+              <p className="text-xs text-muted-foreground">AI Ուսուցիչ</p>
+            </div>
           </div>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  </div>
-</header>
+          <Button onClick={handleCreateChat} className="w-full justify-start gap-2" variant="secondary">
+            <Plus className="h-4 w-4" /> Նոր զրույց
+          </Button>
+        </div>
 
-
-        <main className="p-3 md:p-6 py-6 md:py-8">
-          {/* Բարի գալուստի քարտ */}
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="max-w-6xl mx-auto mb-6 md:mb-8"
-          >
-            <Card className="p-4 md:p-8 bg-gradient-to-r from-violet-600 to-purple-600 text-white border-0">
-              <div className="flex items-center justify-between flex-wrap gap-3">
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-2xl md:text-3xl font-bold mb-1 md:mb-2">
-                    {t('home.greeting')}, {userName}! {avatar || '🌟'}
-                  </h2>
-                  <p className="text-white/90 text-sm md:text-base">
-                    {t('home.subtitle')}
-                  </p>
-                  <div className="flex flex-wrap gap-2 md:gap-4 mt-3 md:mt-4 text-xs md:text-sm">
-                    <div className="bg-white/20 px-2 md:px-3 py-1 rounded-full">
-                      📚 {totalLessons} {t('lesson.lessons')}
-                    </div>
-                    <div className="bg-white/20 px-2 md:px-3 py-1 rounded-full">
-                      ✅ {completedCount} {t('lesson.completed')}
-                    </div>
-                    <div className="bg-white/20 px-2 md:px-3 py-1 rounded-full">
-                      🏆 {achievements.length} {t('stats.achievements')}
-                    </div>
-                    {totalStudyTime > 0 && (
-                      <div className="bg-white/20 px-2 md:px-3 py-1 rounded-full">
-                        ⏱️ {studyHours}h {studyMinutes}m
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <div className="text-5xl md:text-7xl">🚀</div>
-              </div>
-            </Card>
-          </motion.div>
-
-          {/* Շարունակել ուսումը - վերջին այցելած առարկան */}
-          {lastVisitedSubject && getSubject(lastVisitedSubject) && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="max-w-6xl mx-auto mb-6 md:mb-8"
-              key="continue-learning-card" // Added key for better animation/rendering
-            >
-              <Card className="p-4 md:p-6 bg-gradient-to-r from-blue-50 to-cyan-50 border-blue-200">
-                <div className="flex items-center justify-between flex-wrap gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="text-3xl">📖</div>
-                    <div>
-                      <div className="text-sm text-gray-500">{t('continue_learning')}</div>
-                      <div className="font-bold text-gray-800">
-                        {getSubject(lastVisitedSubject)?.icon} {tText(getSubject(lastVisitedSubject)?.name || '')}
-                      </div>
-                    </div>
-                  </div>
-                  <Button
-                    onClick={() => setView({ type: 'subject', subjectId: lastVisitedSubject })}
-                    size="sm"
-                    className="bg-blue-600 hover:bg-blue-700"
-                  >
-                    {t('continue_learning')} →
-                  </Button>
-                </div>
-              </Card>
-            </motion.div>
-          )}
-
-          {/* Օրական նպատակ - Added key for better animation/rendering */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="max-w-6xl mx-auto mb-6 md:mb-8"
-            key="daily-goal-card"
-          >
-            <Card className="p-4 md:p-6 bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
-              <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
-                <div className="flex items-center gap-3">
-                  <Target className="w-6 h-6 text-green-600" />
-                  <div>
-                    <div className="text-sm text-gray-500">{t('daily_goal')}</div>
-                    <div className="font-bold text-gray-800">
-                      {dailyProgress} / {dailyGoal} {t('lesson.lessons')}
-                    </div>
-                  </div>
-                </div>
-                <div className="text-2xl font-bold text-green-600">
-                  {Math.min(100, Math.round((dailyProgress / dailyGoal) * 100))}%
-                </div>
-              </div>
-              <div className="w-full bg-gray-200 rounded-full h-2">
-                <div
-                  className="bg-green-500 h-2 rounded-full transition-all"
-                  style={{ width: `${Math.min(100, (dailyProgress / dailyGoal) * 100)}%` }}
-                />
-              </div>
-              <p className="text-xs text-gray-500 mt-2">
-                {dailyProgress >= dailyGoal
-                  ? t('daily_goal_done')
-                  : t('daily_goal_remaining').replace('{n}', String(dailyGoal - dailyProgress))}
+        <ScrollArea className="flex-1 p-2">
+          <div className="flex flex-col gap-1">
+            {conversations.length === 0 && (
+              <p className="px-2 py-4 text-center text-sm text-muted-foreground">
+                Դեռ զրույցներ չկան
               </p>
-            </Card>
-          </motion.div>
-
-          {/* Վերջերս դիտված դասեր */}
-          {recentlyViewed.length > 0 && lessonLookup.size > 0 && ( // Added check for lessonLookup.size
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="max-w-6xl mx-auto mb-6 md:mb-8"
-              key="recently-viewed-card" // Added key for better animation/rendering
-            >
-              <h3 className="text-base md:text-lg font-bold mb-2 md:mb-3 text-gray-700 flex items-center gap-2">
-                <Clock className="w-4 h-4 md:w-5 md:h-5 text-blue-500" />
-                {t('recently_viewed')}
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {recentlyViewed.slice(0, 5).map(lessonId => {
-                  const data = lessonLookup.get(lessonId)
-                  if (!data) return null
-                  return (
-                    <button
-                      key={lessonId}
-                      onClick={() => setView({ type: 'lesson', subjectId: data.subjectId, lessonId })}
-                      className="flex items-center gap-2 bg-white border border-gray-200 px-3 py-1.5 rounded-full text-xs md:text-sm hover:bg-gray-50 hover:border-violet-300 transition-colors"
-                    >
-                      <span>{data.icon}</span>
-                      <span className="truncate max-w-[120px]">{data.title}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </motion.div>
-          )}
-
-          {/* Նվաճումներ */}
-          {achievements.length > 0 && ( // Added key for better animation/rendering
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="max-w-6xl mx-auto mb-6 md:mb-8"
-              key="achievements-card"
-            >
-              <h3 className="text-base md:text-lg font-bold mb-2 md:mb-3 text-gray-700 flex items-center gap-2">
-                <Award className="w-4 h-4 md:w-5 md:h-5 text-amber-500" />
-                {t('my_achievements')} ({achievements.length})
-              </h3>
-              <div className="flex flex-wrap gap-1 md:gap-2">
-                {achievements.map((ach, i) => (
-                  <div
-                    key={i}
-                    className="bg-gradient-to-r from-amber-100 to-yellow-100 border border-amber-300 px-2 md:px-4 py-1 md:py-2 rounded-full text-xs md:text-sm font-medium text-amber-800"
-                  >
-                    {ach}
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          )}
-
-          {/* Առարկաների ցանկ */}
-          <SubjectGrid
-            onSelectSubject={(subjectId) => {
-              setLastVisitedSubject(subjectId)
-              setView({ type: 'subject', subjectId })
-            }}
-            onSelectLesson={(subjectId, lessonId) => setView({ type: 'lesson', subjectId, lessonId })}
-            onSelectUniversity={(subjectId) => setView({ type: 'university', subjectId })}
-          />
-
-          {/* Վիճակագրություն */}
-          <motion.div // Added key for better animation/rendering
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="max-w-6xl mx-auto mt-8 md:mt-12"
-            key="stats-card"
-          >
-            <Card className="p-4 md:p-6">
-              <h3 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-gray-700 flex items-center gap-2">
-                <Zap className="w-4 h-4 md:w-5 md:h-5 text-violet-500" />
-                {t('stats.title')}
-              </h3>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
-                <StatCard
-                  icon={<BookOpen className="w-6 h-6 md:w-8 md:h-8 text-violet-500 mx-auto mb-1 md:mb-2" />}
-                  value={completedCount}
-                  label={t('stats.lessons')}
-                  bg="bg-violet-50"
-                />
-                <StatCard
-                  icon={<Flame className="w-6 h-6 md:w-8 md:h-8 text-amber-500 mx-auto mb-1 md:mb-2" />}
-                  value={streak}
-                  label={t('stats.streak')}
-                  bg="bg-amber-50"
-                />
-                <StatCard
-                  icon={<Star className="w-6 h-6 md:w-8 md:h-8 text-pink-500 mx-auto mb-1 md:mb-2" />}
-                  value={totalPoints}
-                  label={t('stats.points')}
-                  bg="bg-pink-50"
-                />
-                <StatCard
-                  icon={<Trophy className="w-6 h-6 md:w-8 md:h-8 text-green-500 mx-auto mb-1 md:mb-2" />}
-                  value={achievements.length}
-                  label={t('stats.achievements')}
-                  bg="bg-green-50"
-                />
-              </div>
-
-              {/* Հավելյալ վիճակագրություն */}
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-3 md:mt-4 pt-3 md:pt-4 border-t">
-                <div className="flex items-center gap-2 text-xs md:text-sm">
-                  <Clock className="w-4 h-4 text-blue-500" />
-                  <span className="text-gray-600">{t('stats.study_time')} {studyHours}h {studyMinutes}m</span>
-                </div>
-                <div className="flex items-center gap-2 text-xs md:text-sm">
-                  <Target className="w-4 h-4 text-red-500" />
-                  <span className="text-gray-600">{favoriteLessons.length} {t('stats.favorites')}</span>
-                </div>
-                <div className="flex items-center gap-2 text-xs md:text-sm">
-                  <BookOpen className="w-4 h-4 text-emerald-500" />
-                  <span className="text-gray-600">{bookmarks.length} {t('stats.bookmarks')}</span>
-                </div>
-              </div>
-
-              <div className="mt-4 md:mt-6 text-center">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    if (confirm(t('confirm_reset'))) {
-                      resetProgress()
-                      setUserName('')
-                    }
-                  }}
+            )}
+            {conversations.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => { setActiveId(c.id); setView('chat') }}
+                className={cn(
+                  'group flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-left transition-colors',
+                  c.id === activeId ? 'bg-accent text-accent-foreground' : 'hover:bg-muted'
+                )}
+              >
+                <MessageSquare className="h-4 w-4 shrink-0 opacity-60" />
+                <span className="flex-1 truncate">{c.title}</span>
+                <button
+                  onClick={(e) => handleDeleteChat(c.id, e)}
+                  className="shrink-0 text-muted-foreground opacity-0 transition hover:text-destructive group-hover:opacity-100"
                 >
-                  <RefreshCw className="w-4 h-4 mr-2" />
-                  {t('reset')}
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </button>
+            ))}
+          </div>
+        </ScrollArea>
+
+        <div className="p-3 border-t border-border space-y-2">
+          <Button variant="ghost" size="sm" onClick={() => setP2pOpen(true)} className="w-full justify-start gap-2">
+            <Users className="h-4 w-4" /> P2P Կիսվել
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setExportOpen(true)} className="w-full justify-start gap-2">
+            <Download className="h-4 w-4" /> Աpexպորտ
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setImportOpen(true)} className="w-full justify-start gap-2">
+            <Upload className="h-4 w-4" /> Ներմուծում
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setView('settings')} className="w-full justify-start gap-2">
+            <Settings className="h-4 w-4" /> Կարգավորումներ
+          </Button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col min-w-0">
+        {view === 'settings' ? (
+          <div className="flex-1 overflow-y-auto">
+            <div className="max-w-4xl mx-auto p-4">
+              <Button variant="ghost" onClick={() => setView('chat')} className="mb-4 gap-2">
+                <ArrowLeft className="w-4 h-4" /> Հետ
+              </Button>
+              <AiSettings />
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Mobile Header */}
+            <header className="flex items-center gap-2 p-3 border-b border-border md:hidden">
+              <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="icon">
+                    <Menu className="h-5 w-5" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="left" className="w-72 p-0">
+                  <SheetTitle className="sr-only">Menu</SheetTitle>
+                  <div className="p-4 border-b border-border">
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="text-3xl">{avatar || '🎓'}</div>
+                      <div>
+                        <h1 className="text-lg font-bold">AWESchool</h1>
+                        <p className="text-xs text-muted-foreground">AI Ուսուցիչ</p>
+                      </div>
+                    </div>
+                    <Button onClick={handleCreateChat} className="w-full justify-start gap-2" variant="secondary">
+                      <Plus className="h-4 w-4" /> Նոր զրույց
+                    </Button>
+                  </div>
+                  <ScrollArea className="h-[calc(100vh-200px)] p-2">
+                    <div className="flex flex-col gap-1">
+                      {conversations.map((c) => (
+                        <button
+                          key={c.id}
+                          onClick={() => { setActiveId(c.id); setSidebarOpen(false); setView('chat') }}
+                          className={cn(
+                            'group flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-left',
+                            c.id === activeId ? 'bg-accent text-accent-foreground' : 'hover:bg-muted'
+                          )}
+                        >
+                          <MessageSquare className="h-4 w-4 shrink-0 opacity-60" />
+                          <span className="flex-1 truncate">{c.title}</span>
+                          <button
+                            onClick={(e) => handleDeleteChat(c.id, e)}
+                            className="shrink-0 text-muted-foreground"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </button>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                  <div className="p-3 border-t border-border space-y-2">
+                    <Button variant="ghost" size="sm" onClick={() => { setP2pOpen(true); setSidebarOpen(false) }} className="w-full justify-start gap-2">
+                      <Users className="h-4 w-4" /> P2P Կիսվել
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => { setExportOpen(true); setSidebarOpen(false) }} className="w-full justify-start gap-2">
+                      <Download className="h-4 w-4" /> Աpexպորտ
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => { setImportOpen(true); setSidebarOpen(false) }} className="w-full justify-start gap-2">
+                      <Upload className="h-4 w-4" /> Ներմուծում
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => { setView('settings'); setSidebarOpen(false) }} className="w-full justify-start gap-2">
+                      <Settings className="h-4 w-4" /> Կարգավորումներ
+                    </Button>
+                  </div>
+                </SheetContent>
+              </Sheet>
+              <div className="flex-1">
+                <h1 className="font-bold text-lg">AWESchool</h1>
+              </div>
+              <Button variant="ghost" size="icon" onClick={() => setP2pOpen(true)}>
+                <Share2 className="h-5 w-5" />
+              </Button>
+            </header>
+            <ChatInterface />
+          </>
+        )}
+      </main>
+
+      {/* Export Dialog */}
+      <Dialog open={exportOpen} onOpenChange={setExportOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Աpexպորտ</DialogTitle>
+            <DialogDescription>
+              Ներմուծիր ծածկագրավորման գաղտնաբառ և ընտրիր տվյալները արտահանելու համար։
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Գաղտնաբառ (encryption)</Label>
+              <Input
+                type="password"
+                value={exportPassword}
+                onChange={(e) => setExportPassword(e.target.value)}
+                placeholder="Enter encryption password"
+              />
+            </div>
+            <div className="flex gap-2">
+              <Button onClick={handleExportConversations} className="flex-1">
+                <Download className="h-4 w-4 mr-2" /> Զրույցներ
+              </Button>
+              <Button onClick={handleExportSettings} variant="outline" className="flex-1">
+                <Settings className="h-4 w-4 mr-2" /> Կարգավորումներ
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Import Dialog */}
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Ներմուծում</DialogTitle>
+            <DialogDescription>
+              Ներմուծիր ծածկագրավորման գաղտնաբառ և տվյալները։
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Գաղտնաբառ</Label>
+              <Input
+                type="password"
+                value={importPassword}
+                onChange={(e) => setImportPassword(e.target.value)}
+                placeholder="Enter decryption password"
+              />
+            </div>
+            <div>
+              <Label>Տվյալներ (JSON)</Label>
+              <Textarea
+                value={importData}
+                onChange={(e) => setImportData(e.target.value)}
+                placeholder="Paste encrypted JSON here"
+                rows={4}
+              />
+            </div>
+            <div className="flex gap-2">
+              <Button onClick={handleImportConversations} className="flex-1">
+                <Upload className="h-4 w-4 mr-2" /> Զրույցներ
+              </Button>
+              <Button onClick={handleImportSettings} variant="outline" className="flex-1">
+                <Settings className="h-4 w-4 mr-2" /> Կարգավորումներ
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* P2P Dialog */}
+      <Dialog open={p2pOpen} onOpenChange={setP2pOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>P2P Կիսվել</DialogTitle>
+            <DialogDescription>
+              Կիսիր քո զրույցը ուղիղ P2P կապով՝ առանց սերվերի։
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              <Button
+                variant={p2pMode === 'create' ? 'default' : 'outline'}
+                onClick={() => setP2pMode('create')}
+                className="flex-1"
+              >
+                Ստեղծել սենյակ
+              </Button>
+              <Button
+                variant={p2pMode === 'join' ? 'default' : 'outline'}
+                onClick={() => setP2pMode('join')}
+                className="flex-1"
+              >
+                Մտնել սենյակ
+              </Button>
+            </div>
+
+            {p2pMode === 'create' && (
+              <div className="space-y-3">
+                {!p2pRoomId ? (
+                  <Button onClick={handleCreateP2P} className="w-full">
+                    <Users className="h-4 w-4 mr-2" /> Ստեղծել P2P սենյակ
+                  </Button>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Input value={p2pRoomId} readOnly className="font-mono text-sm" />
+                      <Button variant="outline" size="icon" onClick={handleCopyRoomId}>
+                        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <div className={`w-2 h-2 rounded-full ${p2pStatus === 'connected' ? 'bg-green-500' : p2pStatus === 'connecting' ? 'bg-yellow-500 animate-pulse' : 'bg-gray-400'}`} />
+                      {p2pStatus === 'connected' ? 'Կապը հաստատված է' : p2pStatus === 'connecting' ? 'Կապի մշակում...' : 'Սպասում կապին'}
+                    </div>
+                    <Button onClick={handleShareChat} className="w-full">
+                      <Share2 className="h-4 w-4 mr-2" /> Կիսվել
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {p2pMode === 'join' && (
+              <div className="space-y-3">
+                <Input
+                  value={p2pRoomId}
+                  onChange={(e) => setP2pRoomId(e.target.value)}
+                  placeholder="Մուտքագրիր սենյակի ID-ն"
+                  className="font-mono"
+                />
+                <Button onClick={handleJoinP2P} className="w-full" disabled={!p2pRoomId}>
+                  Մտնել սենյակ
                 </Button>
               </div>
-            </Card>
-          </motion.div>
-        </main>
-
-        <footer className="mt-auto py-4 md:py-6 text-center text-xs md:text-sm text-gray-500 px-4">
-          <p>© 2026 AWESchool Բոլոր իրավունքները պաշտպանված են</p>
-          <p className="mt-1">
-          💻 Սովորիր, ստեղծիր և կառուցիր քո ապագան 🌟
-          </p>
-        </footer>
-      </div>
-    )
-  }
-
-  // Առարկայի էջ
-  if (view.type === 'subject') {
-    const subject = getSubject(view.subjectId)
-    if (!subject) {
-      setView({ type: 'home' })
-      return null
-    }
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-blue-50 p-3 md:p-6">
-        <LessonList
-          subject={subject}
-          onBack={() => setView({ type: 'home' })}
-          onSelectLesson={(lessonId) => setView({ type: 'lesson', subjectId: subject.id, lessonId })}
-        />
-      </div>
-    )
-  }
-
-  // Դասի էջ
-  if (view.type === 'lesson') {
-    const subject = getSubject(view.subjectId)
-    const lesson = getLesson(view.subjectId, view.lessonId)
-    if (!subject || !lesson) {
-      setView({ type: 'home' })
-      return null
-    }
-    const unlocked = isLessonUnlocked?.(subject.id, lesson.id, lesson.order) ?? false
-    const nextLesson = subject.lessons.find(l => l.order === lesson.order + 1)
-
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-blue-50 p-3 md:p-6 py-6 md:py-8">
-        <LessonView
-          lesson={lesson}
-          subjectId={subject.id}
-          isUnlocked={unlocked}
-          onBack={() => setView({ type: 'subject', subjectId: subject.id })}
-          onStartExam={() => setView({ type: 'exam', subjectId: subject.id, lessonId: lesson.id })}
-        />
-      </div>
-    )
-  }
-
-  // Քննության էջ
-  if (view.type === 'exam') {
-    const subject = getSubject(view.subjectId)
-    const lesson = getLesson(view.subjectId, view.lessonId)
-    if (!subject || !lesson) {
-      setView({ type: 'home' })
-      return null
-    }
-    const nextLesson = subject.lessons.find(l => l.order === lesson.order + 1)
-
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-blue-50 p-3 md:p-6 py-6 md:py-8">
-        <ExamView
-          lesson={lesson}
-          subjectId={subject.id}
-          nextLessonId={nextLesson?.id}
-          onCancel={() => setView({ type: 'lesson', subjectId: subject.id, lessonId: lesson.id })}
-          onComplete={() => {
-            if (nextLesson) {
-              setView({ type: 'lesson', subjectId: subject.id, lessonId: nextLesson.id })
-            } else {
-              setView({ type: 'subject', subjectId: subject.id })
-            }
-          }}
-        />
-      </div>
-    )
-  }
-
-  return null
-}
-
-// Օգնող կոմպոնենտ՝ վիճակագրական քարտի համար
-function StatCard({ icon, value, label, bg }: { icon: React.ReactNode; value: number; label: string; bg: string }) {
-  return (
-    <div className={`text-center p-3 md:p-4 ${bg} rounded-lg`}>
-      {icon}
-      <div className="text-xl md:text-2xl font-bold text-gray-800">{value}</div>
-      <div className="text-xs md:text-sm text-gray-600">{label}</div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
 
-// Մուտքի էկրան
-function WelcomeScreen({
-  setUserName, setAvatar, avatar
-}: {
-  setUserName: (name: string) => void
-  setAvatar: (avatar: string) => void
-  avatar?: string
-}) {
+function WelcomeScreen({ onStart }: { onStart: (name: string, avatar: string) => void }) {
   const { t } = useTranslation()
   const [name, setName] = useState('')
-  const [selectedAvatar, setSelectedAvatar] = useState(avatar || '🦊')
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [selectedAvatar, setSelectedAvatar] = useState('🦊')
+  const [step, setStep] = useState<'name' | 'avatar'>('name')
 
-  const handleStart = () => {
+  const handleNext = () => {
     if (name.trim()) {
-      setAvatar(selectedAvatar)
-      setUserName(name.trim())
+      setStep('avatar')
     }
   }
 
-  const handleFileImport = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) return
-
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      try {
-        const content = e.target?.result as string
-        const result = importSignedData(content)
-        if (result.success) {
-          toast.success(t('file.imported'))
-          setTimeout(() => window.location.reload(), 500)
-        } else {
-          toast.error(result.error || t('file.invalid'))
-        }
-      } catch {
-        toast.error(t('file.read_error'))
-      }
-    }
-    reader.readAsText(file)
-    event.target.value = ''
+  const handleStart = () => {
+    onStart(name.trim(), selectedAvatar)
   }
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-violet-200 via-purple-100 to-pink-100 relative overflow-hidden"
-  style={{ backgroundImage: 'radial-gradient(circle at 50% -20%, #d8b4fe 0%, transparent 50%), radial-gradient(circle at 120% 80%, #93c5fd 0%, transparent 50%)' }}>
-      
-  {/* Liquid Glass Blobs Background */}
-  <div className="absolute top-[-10%] left-[-10%] w-[40vw] h-[40vw] bg-purple-400/30 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
-  <div className="absolute top-[20%] right-[-10%] w-[35vw] h-[35vw] bg-pink-400/30 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000"></div>
-  <div className="absolute bottom-[-20%] left-[20%] w-[45vw] h-[45vw] bg-indigo-400/30 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-4000"></div>
+      style={{ backgroundImage: 'radial-gradient(circle at 50% -20%, #d8b4fe 0%, transparent 50%), radial-gradient(circle at 120% 80%, #93c5fd 0%, transparent 50%)' }}>
 
-  <motion.div
-    initial={{ opacity: 0, scale: 0.9, y: 20 }}
-    animate={{ opacity: 1, scale: 1, y: 0 }}
-    transition={{ type: "spring", stiffness: 300, damping: 20 }}
-    className="max-w-md w-full relative z-10"
+      <div className="absolute top-[-10%] left-[-10%] w-[40vw] h-[40vw] bg-purple-400/30 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
+      <div className="absolute top-[20%] right-[-10%] w-[35vw] h-[35vw] bg-pink-400/30 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000"></div>
+      <div className="absolute bottom-[-20%] left-[20%] w-[45vw] h-[45vw] bg-indigo-400/30 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-4000"></div>
 
+      <motion.div
+        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: "spring", stiffness: 300, damping: 20 }}
+        className="max-w-md w-full relative z-10"
       >
         <Card className="p-6 md:p-8 text-center pt-8">
-          <div className="text-7xl mb-4">🎓</div>
+          <div className="text-7xl mb-4">🤖</div>
           <h1 className="text-2xl md:text-3xl font-bold mb-2 bg-gradient-to-r from-violet-600 to-purple-600 bg-clip-text text-transparent">
-            AWESchool
+            AWESchool AI
           </h1>
           <p className="text-gray-600 text-sm md:text-base mb-6">
-            {t('welcome.desc')}
+            Քո անհատական AI ուսուցիչը՝ ամենադասավանելի և ապահով։
           </p>
 
-          {/* Ավատարի ընտրություն */}
-          <div className="mb-6">
-            <div className="text-sm text-gray-600 mb-3">{t('welcome.choose_avatar')}</div>
-            <div className="grid grid-cols-5 gap-2">
-              {AVATARS.map((av) => (
-                <button
-                  key={av}
-                  onClick={() => setSelectedAvatar(av)}
-                  className={`text-3xl p-2 rounded-lg transition-all ${
-                    selectedAvatar === av
-                      ? 'bg-violet-100 ring-2 ring-violet-500 scale-110'
-                      : 'hover:bg-gray-100'
-                  }`}
-                >
-                  {av}
-                </button>
-              ))}
+          {step === 'name' ? (
+            <div className="space-y-3">
+              <Input
+                placeholder={t('welcome.name_placeholder')}
+                className="text-center text-base md:text-lg py-4 md:py-6"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleNext() }}
+                autoFocus
+              />
+              <Button
+                size="lg"
+                className="w-full bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-base md:text-lg py-4 md:py-6"
+                onClick={handleNext}
+                disabled={!name.trim()}
+              >
+                Հաջորդը →
+              </Button>
             </div>
-          </div>
-
-          <div className="space-y-3">
-            <Input
-              placeholder={t('welcome.name_placeholder')}
-              className="text-center text-base md:text-lg py-4 md:py-6"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleStart()
-              }}
-              autoFocus
-            />
-            <Button
-              size="lg"
-              className="w-full bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-base md:text-lg py-4 md:py-6"
-              onClick={handleStart}
-              disabled={!name.trim()}
-            >
-              {t('welcome.start')} 🚀
-            </Button>
-
-            {/* Վերականգնել JSON ֆայլով */}
-            <Button
-              variant="outline"
-              className="w-full text-sm border-violet-300 hover:bg-violet-50"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <FileUp className="w-4 h-4 mr-1" />
-              {t('welcome.restore_file')}
-            </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={handleFileImport}
-              className="hidden"
-            />
-          </div>
-
-          {/* Հնարավորությունների ցանկ */}
-          <div className="mt-6 grid grid-cols-4 gap-2 text-xs text-gray-500">
-            <div className="p-2 bg-violet-50 rounded">
-              <div className="text-lg">📚</div>
-              <div>200+ {t('lesson.lessons')}</div>
+          ) : (
+            <div className="space-y-4">
+              <div className="text-sm text-gray-600 mb-3">Ընտրիր քո ավատարը</div>
+              <div className="grid grid-cols-5 gap-2">
+                {['🦊', '🐼', '🦁', '🐯', '🦄', '🐸', '🐵', '🐰', '🐱', '🐶', '🦉', '🐙', '🦋', '🐢', '🦜'].map((av) => (
+                  <button
+                    key={av}
+                    onClick={() => setSelectedAvatar(av)}
+                    className={`text-3xl p-2 rounded-lg transition-all ${
+                      selectedAvatar === av
+                        ? 'bg-violet-100 ring-2 ring-violet-500 scale-110'
+                        : 'hover:bg-gray-100'
+                    }`}
+                  >
+                    {av}
+                  </button>
+                ))}
+              </div>
+              <Button
+                size="lg"
+                className="w-full bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-base md:text-lg py-4 md:py-6"
+                onClick={handleStart}
+              >
+                Սկսել 🚀
+              </Button>
             </div>
-            <div className="p-2 bg-amber-50 rounded">
-              <div className="text-lg">🏆</div>
-              <div>🏆 {t('stats.achievements')}</div>
-            </div>
-            <div className="p-2 bg-pink-50 rounded">
-              <div className="text-lg">🎮</div>
-              <div>🎮 Ուսուցողական Խաղեր</div>
-            </div>
-            <div className="p-2 bg-blue-50 rounded">
-              <div className="text-lg">🎓</div>
-              <div>🎓 2 {t('mode.school')}/{t('mode.university')}</div>
-            </div>
-          </div>
+          )}
         </Card>
       </motion.div>
     </div>

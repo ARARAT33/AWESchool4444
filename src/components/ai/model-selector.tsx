@@ -8,6 +8,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
@@ -78,12 +81,3 @@ export function ModelSelector({ apis, groups, selection, label, onSelect }: Mode
     </DropdownMenu>
   )
 }
-
-// Helper components for nested dropdowns (assuming shadcn/ui provides these or similar)
-const DropdownMenuSub = ({ children }: { children: React.ReactNode }) => <div className="relative">{children}</div>
-const DropdownMenuSubTrigger = ({ children }: { children: React.ReactNode }) => <div className="flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent data-[state=open]:bg-accent">{children}</div>
-const DropdownMenuSubContent = ({ children }: { children: React.ReactNode }) => (
-  <DropdownMenuContent side="right" alignOffset={-5} className="w-48">
-    {children}
-  </DropdownMenuContent>
-)

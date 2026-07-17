@@ -68,7 +68,11 @@ const translations: Record<string, string> = {
   'welcome.restore_success': 'Տվյալները հաջողությամբ վերականգնվեցին',
   'file.imported': 'Տվյալները հաջողությամբ ներմուծվեցին',
   'file.invalid': 'Սխալ ֆայլի ձևաչափ',
-  'file.read_error': 'Ֆայլը կարդալու սխալ'
+  'file.read_error': 'Ֆայլը կարդալու սխալ',
+  'file.password_required': 'Գաղտնաբառը պարտադիր է',
+  'file.exported': 'Տվյալները հաջողությամբ արտահանվեցին',
+  'file.export_error': 'Արտահանումը ձախողվեց',
+  'file.decrypt_error': 'Ծածկագրավորման սխալ։ Սխալ գաղտնաբառ կամ կորսված տվյալներ։',
 }
 
 export function useTranslation() {
