@@ -21,10 +21,11 @@ const notoArmenian = Noto_Sans_Armenian({
 });
 
 export const metadata: Metadata = {
-  title: "AWE — AI ուսուցիչ և P2P մեսենջեր",
+  title: "AWESchool — AI ուսուցիչ, IDE, դասեր և P2P մեսենջեր",
   description:
-    "Կցիր քո սեփական AI API բանալին և զրուցիր ուսուցչի հետ։ Անվտանգ P2P մեսենջեր՝ ֆայլերով ու խմբերով։ Բոլոր տվյալները պահվում են միայն քո սարքում։",
+    "AWESchool — հզոր կրթական հարթակ՝ AI ուսուցչով, Monaco IDE-ով, դասերի համակարգով և անվտանգ P2P մեսենջերով Telegram-ում։",
   manifest: "/manifest.json",
+  applicationName: "AWESchool",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -36,7 +37,7 @@ export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
-  ], // Added colorScheme for better dark/light mode handling
+  ],
   colorScheme: "dark light",
   width: "device-width",
   initialScale: 1,
@@ -55,6 +56,8 @@ export default function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="telegram:channel" content="@aweschool" />
+        <script src="https://telegram.org/js/telegram-web-app.js" async />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${notoArmenian.variable} antialiased bg-background text-foreground`}
