@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
   },
   reactStrictMode: false,
   turbopack: {
-    root: process.cwd(),
+    root: "/workspace/e4de2411-07e2-422d-bedc-232f571c0299/sessions/agent_9217e6ca-325f-451a-89cb-3799d5cb4e1b",
   },
 };
 
