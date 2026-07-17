@@ -24,6 +24,8 @@ export interface ChatMessage {
   createdAt: number
   modelName?: string
   error?: boolean
+  pinned?: boolean
+  replyTo?: string
 }
 
 export interface Conversation {

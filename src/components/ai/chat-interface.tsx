@@ -63,20 +63,71 @@ export function ChatInterface() {
   const abortRef = useRef<AbortController | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const [replyingTo, setReplyingTo] = useState<string | null>(null)
+  const [translateLang, setTranslateLang] = useState('en')
+  const [memoryLimit, setMemoryLimit] = useState<number>(50)
 
   const messages = active?.messages ?? []
   
-  // 1. Պահում ենք հաղորդագրությունների վերջին վիճակը Ref-ում
   const messagesRef = useRef<ChatMessage[]>([])
   useEffect(() => {
     messagesRef.current = messages
   }, [messages])
 
-  // 2. Պահում ենք օգտատիրոջ տվյալները Ref-ում, որպեսզի `send`-ը չվերաստեղծվի դրանց փոփոխությունից
   const studentInfoRef = useRef({ userName, totalPoints, streak, completedLessons })
   useEffect(() => {
     studentInfoRef.current = { userName, totalPoints, streak, completedLessons }
   }, [userName, totalPoints, streak, completedLessons])
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages.length, status])
+
+  const deleteMessage = useCallback((id: string) => {
+    if (!activeId) return
+    setMessages(activeId, (prev) => prev.filter((m) => m.id !== id))
+    toast.success('Հաղորդագրությունը ջնջվեց')
+  }, [activeId, setMessages])
+
+  const editMessage = useCallback((id: string, content: string) => {
+    if (!activeId) return
+    setMessages(activeId, (prev) => prev.map((m) => m.id === id ? { ...m, content } : m))
+  }, [activeId, setMessages])
+
+  const replyToMessage = useCallback((id: string) => {
+    setReplyingTo(id)
+    const msg = messages.find((m) => m.id === id)
+    if (msg) {
+      setInput(`[Պատասխան] ${msg.content.slice(0, 50)}...\n`)
+    }
+  }, [messages])
+
+  const pinMessage = useCallback((id: string) => {
+    if (!activeId) return
+    setMessages(activeId, (prev) => prev.map((m) => m.id === id ? { ...m, pinned: !m.pinned } : m))
+    toast.success('Հաղորդագրությունը պին անվեց')
+  }, [activeId, setMessages])
+
+  const translateMessage = useCallback(async (id: string) => {
+    if (!activeId) return
+    const msg = messages.find((m) => m.id === id)
+    if (!msg) return
+    
+    toast.info('Թարգմանվում է...')
+    try {
+      const turns = buildTurns(systemPrompt, [
+        { id: nanoid(), role: 'user' as const, content: `Translate the following text to ${translateLang === 'en' ? 'English' : translateLang === 'ru' ? 'Russian' : ' Armenian'}:\n\n${msg.content}`, createdAt: Date.now() }
+      ])
+      const result = await streamWithFallback(currentSteps, turns, {
+        onDelta: (delta) => {
+          setMessages(activeId, (prev) => prev.map((m) => m.id === id ? { ...m, content: m.content + delta } : m))
+        },
+      })
+      toast.success('Թարգմանվել է')
+    } catch {
+      toast.error('Թարգմանումը ձախողվեց')
+    }
+  }, [activeId, messages, systemPrompt, currentSteps, translateLang, setMessages])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -118,7 +169,8 @@ export function ChatInterface() {
     - Streak: ${streak} օր
     - Ավարտված դասեր: ${completedCount}`
 
-    const turns = buildTurns(personalizedPrompt, [...messagesRef.current, userMsg])
+    const history = messagesRef.current.slice(-memoryLimit)
+    const turns = buildTurns(personalizedPrompt, [...history, userMsg])
     const controller = new AbortController()
     abortRef.current = controller
 
@@ -265,6 +317,17 @@ export function ChatInterface() {
             label={selectionLabel}
             onSelect={setSelection}
           />
+          <select
+            value={memoryLimit}
+            onChange={(e) => setMemoryLimit(Number(e.target.value))}
+            className="text-xs border rounded px-2 py-1 bg-background"
+            title="Հիշողության սահմանափակում"
+          >
+            <option value={10}>Հիշողություն: 10</option>
+            <option value={50}>Հիշողություն: 50</option>
+            <option value={100}>Հիշողություն: 100</option>
+            <option value={9999}>Ամենատես</option>
+          </select>
           <div className="ml-auto" />
         </header>
 
@@ -289,6 +352,11 @@ export function ChatInterface() {
                   key={m.id}
                   message={m}
                   streaming={busy && m.role === 'assistant' && m.id === streamingId}
+                  onDelete={deleteMessage}
+                  onEdit={editMessage}
+                  onReply={replyToMessage}
+                  onPin={pinMessage}
+                  onTranslate={translateMessage}
                 />
               ))
             )}

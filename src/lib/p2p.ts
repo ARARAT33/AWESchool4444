@@ -1,7 +1,7 @@
 import { Peer } from 'peerjs'
 
-export type P2PStatus = 'idle' | 'connecting' | 'connected' | 'error'
-export type P2PMessageType = 'text' | 'file' | 'call-offer' | 'call-answer' | 'call-end' | 'typing'
+export type P2PStatus = 'idle' | 'connecting' | 'connected' | 'error' | 'in-call'
+export type P2PMessageType = 'text' | 'file' | 'call-offer' | 'call-answer' | 'call-end' | 'typing' | 'screen-share' | 'ice-candidate'
 
 export interface P2PMessage {
   id: string
@@ -17,6 +17,8 @@ export interface P2PConnection {
   conn: any
   isInitiator: boolean
   isGroup: boolean
+  call?: any
+  screenCall?: any
 }
 
 const P2P_HISTORY_KEY = 'p2p-message-history'
@@ -73,10 +75,15 @@ export class P2PManager {
   connections: Map<string, P2PConnection> = new Map()
   status: P2PStatus = 'idle'
   localId: string | null = null
+  localStream: MediaStream | null = null
+  screenStream: MediaStream | null = null
   onMessage: ((msg: P2PMessage, fromId: string) => void) | null = null
   onStatusChange: ((status: P2PStatus) => void) | null = null
   onConnectionChange: ((connections: string[]) => void) | null = null
   onCallReceived: ((call: any, fromId: string) => void) | null = null
+  onScreenShareReceived: ((call: any, fromId: string) => void) | null = null
+  onRemoteStream: ((stream: MediaStream, fromId: string) => void) | null = null
+  onRemoteScreenStream: ((stream: MediaStream, fromId: string) => void) | null = null
 
   private generateGroupId(): string {
     const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
@@ -209,6 +216,111 @@ export class P2PManager {
     })
   }
 
+  async startCall(remoteId: string, audio: boolean = true, video: boolean = false): Promise<boolean> {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio,
+        video
+      })
+      this.localStream = stream
+
+      const connection = this.connections.get(remoteId)
+      if (connection && this.peer) {
+        const call = this.peer.call(remoteId, stream)
+        if (call) {
+          call.on('stream', (remoteStream: MediaStream) => {
+            this.onRemoteStream?.(remoteStream, remoteId)
+          })
+          call.on('close', () => {
+            this.localStream = null
+          })
+          connection.call = call
+          this.status = 'in-call'
+          this.onStatusChange?.('in-call')
+          return true
+        }
+      }
+    } catch (err) {
+      console.error('Failed to start call:', err)
+    }
+    return false
+  }
+
+  async startScreenShare(remoteId: string): Promise<boolean> {
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true
+      })
+      this.screenStream = stream
+
+      const connection = this.connections.get(remoteId)
+      if (connection && this.peer) {
+        const call = this.peer.call(remoteId, stream)
+        if (call) {
+          call.on('stream', (remoteStream: MediaStream) => {
+            this.onRemoteScreenStream?.(remoteStream, remoteId)
+          })
+          call.on('close', () => {
+            this.screenStream = null
+          })
+          connection.screenCall = call
+          return true
+        }
+      }
+    } catch (err) {
+      console.error('Failed to start screen share:', err)
+    }
+    return false
+  }
+
+  answerCall(call: any, audio: boolean = true, video: boolean = false): Promise<MediaStream> {
+    return new Promise((resolve, reject) => {
+      navigator.mediaDevices.getUserMedia({ audio, video }).then((stream) => {
+        this.localStream = stream
+        call.answer(stream)
+        call.on('stream', (remoteStream: MediaStream) => {
+          this.onRemoteStream?.(remoteStream, call.peer)
+          resolve(remoteStream)
+        })
+        call.on('close', () => {
+          this.localStream = null
+        })
+        this.status = 'in-call'
+        this.onStatusChange?.('in-call')
+      }).catch(reject)
+    })
+  }
+
+  endCall(remoteId: string) {
+    const connection = this.connections.get(remoteId)
+    if (connection) {
+      if (connection.call) {
+        connection.call.close()
+        connection.call = undefined
+      }
+      if (connection.screenCall) {
+        connection.screenCall.close()
+        connection.screenCall = undefined
+      }
+    }
+    if (this.localStream) {
+      this.localStream.getTracks().forEach(track => track.stop())
+      this.localStream = null
+    }
+    if (this.screenStream) {
+      this.screenStream.getTracks().forEach(track => track.stop())
+      this.screenStream = null
+    }
+    this.status = 'connected'
+    this.onStatusChange?.('connected')
+  }
+
+  endAllCalls() {
+    this.connections.forEach((conn, id) => {
+      this.endCall(id)
+    })
+  }
+
   send(toId: string, message: P2PMessage) {
     const connection = this.connections.get(toId)
     if (connection && connection.conn.open) {
@@ -238,6 +350,7 @@ export class P2PManager {
   }
 
   destroy() {
+    this.endAllCalls()
     this.connections.forEach((conn) => {
       try { conn.conn.close() } catch {}
     })

@@ -7,12 +7,13 @@ import { toast } from 'sonner'
 import {
   Plus, MessageSquare, Trash2, Settings, Share2,
   Download, Upload, Bot, Menu, ArrowLeft, Users, Copy, Check,
-  FileText, Hash
+  FileText, Hash, Phone, Video, X, FileCode, Monitor
 } from 'lucide-react'
 import { useConversations } from '@/lib/ai/use-conversations'
 import { useProgressStore } from '@/lib/store/progress'
 import { ChatInterface } from '@/components/ai/chat-interface'
 import { AiSettings } from '@/components/ai/ai-settings'
+import { CodeIDE } from '@/components/ai/code-editor'
 import { encryptData, decryptData, generateId } from '@/lib/crypto'
 import { P2PManager, P2PMessage, P2PStatus, getP2PMessageHistory, saveP2PMessage, clearP2PHistory } from '@/lib/p2p'
 import { Button } from '@/components/ui/button'
@@ -27,7 +28,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/hooks/use-translation'
 
-type View = 'chat' | 'settings' | 'p2p'
+type View = 'chat' | 'settings' | 'p2p' | 'ide'
 type P2PSessionType = 'group' | 'chat' | null
 
 export default function Home() {
@@ -50,9 +51,17 @@ export default function Home() {
   const [activeSession, setActiveSession] = useState<{type: P2PSessionType, id: string} | null>(null)
   const [typingUsers, setTypingUsers] = useState<string[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
+  const [inCall, setInCall] = useState(false)
+  const [inScreenShare, setInScreenShare] = useState(false)
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null)
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null)
+  const [remoteScreenStream, setRemoteScreenStream] = useState<MediaStream | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const p2pRef = useRef<P2PManager | null>(null)
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const localVideoRef = useRef<HTMLVideoElement>(null)
+  const remoteVideoRef = useRef<HTMLVideoElement>(null)
+  const remoteScreenVideoRef = useRef<HTMLVideoElement>(null)
 
   useEffect(() => {
     setMounted(true)
@@ -189,6 +198,13 @@ export default function Home() {
           setUnreadCount(prev => prev + 1)
         }
       }
+      manager.onCallReceived = handleIncomingCall
+      manager.onRemoteStream = (stream) => {
+        setRemoteStream(stream)
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.srcObject = stream
+        }
+      }
       const groupId = await manager.createGroup()
       setP2pRoomId(groupId)
       saveActiveSession('group', groupId)
@@ -212,6 +228,13 @@ export default function Home() {
         setP2pConnections(connections)
         if (connections.length > 0 && document.hidden) {
           setUnreadCount(prev => prev + 1)
+        }
+      }
+      manager.onCallReceived = handleIncomingCall
+      manager.onRemoteStream = (stream) => {
+        setRemoteStream(stream)
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.srcObject = stream
         }
       }
       const chatId = await manager.createChat()
@@ -238,6 +261,13 @@ export default function Home() {
         setP2pConnections(connections)
         if (connections.length > 0 && document.hidden) {
           setUnreadCount(prev => prev + 1)
+        }
+      }
+      manager.onCallReceived = handleIncomingCall
+      manager.onRemoteStream = (stream) => {
+        setRemoteStream(stream)
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.srcObject = stream
         }
       }
       await manager.joinRoom(p2pRoomId)
@@ -334,7 +364,69 @@ export default function Home() {
     }
   }
 
+  const handleStartCall = async (type: 'audio' | 'video') => {
+    if (!p2pRef.current || p2pConnections.length === 0) return
+    const connections = p2pRef.current.getConnections()
+    for (const connId of connections) {
+      const success = await p2pRef.current.startCall(connId, true, type === 'video')
+      if (success) {
+        setInCall(true)
+        toast.success('Զանգը սկսվեց')
+      }
+    }
+  }
+
+  const handleEndCall = () => {
+    if (p2pRef.current) {
+      p2pRef.current.endAllCalls()
+    }
+    setInCall(false)
+    setInScreenShare(false)
+    setLocalStream(null)
+    setRemoteStream(null)
+    setRemoteScreenStream(null)
+    toast.success('Զանգը ավարտվեց')
+  }
+
+  const handleStartScreenShare = async () => {
+    if (!p2pRef.current || p2pConnections.length === 0) return
+    const connections = p2pRef.current.getConnections()
+    for (const connId of connections) {
+      const success = await p2pRef.current.startScreenShare(connId)
+      if (success) {
+        setInScreenShare(true)
+        toast.success('Էկրանը կիսվում է')
+      }
+    }
+  }
+
+  const handleEndScreenShare = () => {
+    if (p2pRef.current) {
+      p2pRef.current.connections.forEach((conn, id) => {
+        p2pRef.current!.endCall(id)
+      })
+    }
+    setInScreenShare(false)
+    setRemoteScreenStream(null)
+    toast.success('Էկրանի կիսումը ավարտվեց')
+  }
+
+  const handleIncomingCall = (call: any, fromId: string) => {
+    if (confirm('Հեռախոսազանգ է ստացվել. Պատասխանե՞լ')) {
+      p2pRef.current?.answerCall(call, true, true).then((stream) => {
+        setRemoteStream(stream)
+        setInCall(true)
+        toast.success('Զանգը պատասխանվեց')
+      }).catch(() => {
+        toast.error('Միկրոֆոնի օգտագործումը մերժված է')
+      })
+    } else {
+      call.close()
+    }
+  }
+
   const handleCloseP2P = () => {
+    handleEndCall()
     p2pRef.current?.destroy()
     p2pRef.current = null
     setP2pRoomId('')
@@ -345,6 +437,11 @@ export default function Home() {
     setSelectedFile(null)
     setCopied(false)
     setP2pOpen(false)
+    setInCall(false)
+    setInScreenShare(false)
+    setLocalStream(null)
+    setRemoteStream(null)
+    setRemoteScreenStream(null)
     clearActiveSession()
   }
 
@@ -437,6 +534,9 @@ export default function Home() {
           <Button variant="ghost" size="sm" onClick={() => setView('settings')} className="w-full justify-start gap-2">
             <Settings className="h-4 w-4" /> Կարգավորումներ
           </Button>
+          <Button variant="ghost" size="sm" onClick={() => setView('ide')} className="w-full justify-start gap-2">
+            <FileCode className="h-4 w-4" /> Կոդային խմբագրիչ
+          </Button>
         </div>
       </aside>
 
@@ -449,6 +549,10 @@ export default function Home() {
               </Button>
               <AiSettings />
             </div>
+          </div>
+        ) : view === 'ide' ? (
+          <div className="flex-1 p-4">
+            <CodeIDE />
           </div>
         ) : (
           <>
@@ -556,6 +660,18 @@ export default function Home() {
         onCopyRoomId={handleCopyRoomId}
         onClose={handleCloseP2P}
         activeSession={activeSession}
+        onStartCall={handleStartCall}
+        onEndCall={handleEndCall}
+        onStartScreenShare={handleStartScreenShare}
+        onEndScreenShare={handleEndScreenShare}
+        inCall={inCall}
+        inScreenShare={inScreenShare}
+        localStream={localStream}
+        remoteStream={remoteStream}
+        remoteScreenStream={remoteScreenStream}
+        localVideoRef={localVideoRef}
+        remoteVideoRef={remoteVideoRef}
+        remoteScreenVideoRef={remoteScreenVideoRef}
       />
     </div>
   )
@@ -565,7 +681,10 @@ function P2PDialog({
   open, onOpenChange, p2pMode, setP2pMode, p2pRoomId, setP2pRoomId,
   p2pStatus, p2pConnections, p2pMessages, p2pInput, setP2pInput,
   selectedFile, setSelectedFile, copied, setCopied,
-  onCreateGroup, onCreateChat, onJoin, onSendMessage, onSendFile, onCopyRoomId, onClose, activeSession
+  onCreateGroup, onCreateChat, onJoin, onSendMessage, onSendFile, onCopyRoomId, onClose, activeSession,
+  onStartCall, onEndCall, onStartScreenShare, onEndScreenShare,
+  inCall, inScreenShare, localStream, remoteStream, remoteScreenStream,
+  localVideoRef, remoteVideoRef, remoteScreenVideoRef
 }: any) {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -621,6 +740,18 @@ function P2PDialog({
                 onSendFile={onSendFile}
                 selectedFile={selectedFile}
                 fileInputRef={fileInputRef}
+                onStartCall={onStartCall}
+                onEndCall={onEndCall}
+                onStartScreenShare={onStartScreenShare}
+                onEndScreenShare={onEndScreenShare}
+                inCall={inCall}
+                inScreenShare={inScreenShare}
+                localStream={localStream}
+                remoteStream={remoteStream}
+                remoteScreenStream={remoteScreenStream}
+                localVideoRef={localVideoRef}
+                remoteVideoRef={remoteVideoRef}
+                remoteScreenVideoRef={remoteScreenVideoRef}
               />
             )}
           </TabsContent>
@@ -655,6 +786,18 @@ function P2PDialog({
                 onSendFile={onSendFile}
                 selectedFile={selectedFile}
                 fileInputRef={fileInputRef}
+                onStartCall={onStartCall}
+                onEndCall={onEndCall}
+                onStartScreenShare={onStartScreenShare}
+                onEndScreenShare={onEndScreenShare}
+                inCall={inCall}
+                inScreenShare={inScreenShare}
+                localStream={localStream}
+                remoteStream={remoteStream}
+                remoteScreenStream={remoteScreenStream}
+                localVideoRef={localVideoRef}
+                remoteVideoRef={remoteVideoRef}
+                remoteScreenVideoRef={remoteScreenVideoRef}
               />
             )}
           </TabsContent>
@@ -668,6 +811,11 @@ function P2PDialog({
                   onChange={(e) => setP2pRoomId(e.target.value)}
                   placeholder="ap2p-gp-... կամ ap2p-ct-..."
                   className="font-mono"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && p2pRoomId.trim()) {
+                      onJoin()
+                    }
+                  }}
                 />
               </div>
               <Button onClick={onJoin} className="w-full" disabled={!p2pRoomId}>
@@ -682,7 +830,10 @@ function P2PDialog({
 }
 
 function P2PChatArea({
-  connections, messages, input, onInputChange, onSend, onFileSelect, onSendFile, selectedFile, fileInputRef
+  connections, messages, input, onInputChange, onSend, onFileSelect, onSendFile, selectedFile, fileInputRef,
+  onStartCall, onEndCall, onStartScreenShare, onEndScreenShare,
+  inCall, inScreenShare, localStream, remoteStream, remoteScreenStream,
+  localVideoRef, remoteVideoRef, remoteScreenVideoRef
 }: any) {
   return (
     <div className="space-y-3 border-t pt-3">
@@ -690,6 +841,30 @@ function P2PChatArea({
         <div className={`w-2 h-2 rounded-full ${connections.length > 0 ? 'bg-green-500' : 'bg-yellow-500 animate-pulse'}`} />
         {connections.length > 0 ? `${connections.length} կապակցված` : 'Սպասում կապին...'}
       </div>
+
+      {(inCall || inScreenShare) && (
+        <div className="grid grid-cols-2 gap-2">
+          {localStream && (
+            <div className="relative">
+              <video ref={localVideoRef} autoPlay muted playsInline className="w-full h-32 object-cover rounded-lg bg-black" />
+              <span className="absolute bottom-1 left-1 text-xs bg-black/50 text-white px-1 rounded">Դու</span>
+            </div>
+          )}
+          {remoteStream && (
+            <div className="relative">
+              <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-32 object-cover rounded-lg bg-black" />
+              <span className="absolute bottom-1 left-1 text-xs bg-black/50 text-white px-1 rounded">Հեռակա</span>
+            </div>
+          )}
+          {remoteScreenStream && (
+            <div className="relative col-span-2">
+              <video ref={remoteScreenVideoRef} autoPlay playsInline className="w-full h-48 object-contain rounded-lg bg-black" />
+              <span className="absolute bottom-1 left-1 text-xs bg-black/50 text-white px-1 rounded">Էկրան</span>
+            </div>
+          )}
+        </div>
+      )}
+
       <ScrollArea className="h-48 border rounded-md p-2">
         {messages.length === 0 && (
           <p className="text-xs text-muted-foreground text-center py-8">
@@ -731,9 +906,22 @@ function P2PChatArea({
         <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="flex-1">
           <FileText className="h-4 w-4 mr-1" /> Ֆայլ
         </Button>
-        {selectedFile && (
-          <Button size="sm" onClick={onSendFile} className="flex-1">
-            Ուղարկել {selectedFile.name}
+        {!inCall ? (
+          <Button variant="outline" size="sm" onClick={() => onStartCall('audio')} className="flex-1">
+            <Phone className="h-4 w-4 mr-1" /> Զանգ
+          </Button>
+        ) : (
+          <Button variant="destructive" size="sm" onClick={onEndCall} className="flex-1">
+            <X className="h-4 w-4 mr-1" /> Ավարտել
+          </Button>
+        )}
+        {!inScreenShare ? (
+          <Button variant="outline" size="sm" onClick={onStartScreenShare} className="flex-1">
+            <Monitor className="h-4 w-4 mr-1" /> Էկրան
+          </Button>
+        ) : (
+          <Button variant="destructive" size="sm" onClick={onEndScreenShare} className="flex-1">
+            <X className="h-4 w-4 mr-1" /> Դադարեցնել
           </Button>
         )}
       </div>
