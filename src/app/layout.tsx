@@ -23,7 +23,7 @@ const notoArmenian = Noto_Sans_Armenian({
 export const metadata: Metadata = {
   title: "AWESchool — AI ուսուցիչ, IDE, դասեր և P2P մեսենջեր",
   description:
-    "AWESchool — հզոր կրթական հարթակ՝ AI ուսուցչով, Monaco IDE-ով, դասերի համակարգով և անվտանգ P2P մեսենջերով Telegram-ում։",
+    "AWESchool — հզոր կրթական հարթակ՝ AI ուսուցչով, Monaco IDE-ով, դասերի համակարգով և անվտանգ P2P մեսենջերով։",
   manifest: "/manifest.json",
   applicationName: "AWESchool",
   appleWebApp: {
@@ -56,8 +56,6 @@ export default function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="telegram:channel" content="@aweschool" />
-        <script src="https://telegram.org/js/telegram-web-app.js" async />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${notoArmenian.variable} antialiased bg-background text-foreground`}

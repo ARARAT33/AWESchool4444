@@ -20,9 +20,6 @@ interface ProgressState {
   lastVisitedSubject: string | null
   userId: string
   shareCode: string
-  telegramId: string
-  telegramUsername: string
-  telegramPhoto: string
   dailyGoal: number
   dailyProgress: number
   lastGoalDate: string
@@ -35,7 +32,6 @@ interface ProgressState {
   setLastVisitedSubject: (id: string) => void
   setUserId: (id: string) => void
   setShareCode: (code: string) => void
-  setTelegram: (data: { id?: string; username?: string; photo?: string; name?: string }) => void
   addPoints: (points: number) => void
   completeLesson: (lessonId: string, points: number, attempts?: number) => void
   toggleFavorite: (lessonId: string) => void
@@ -86,9 +82,6 @@ export const useProgressStore = create<ProgressState>()(
       lastVisitedSubject: null,
       userId: '',
       shareCode: '',
-      telegramId: '',
-      telegramUsername: '',
-      telegramPhoto: '',
       dailyGoal: 3,
       dailyProgress: 0,
       lastGoalDate: todayStr(),
@@ -101,12 +94,6 @@ export const useProgressStore = create<ProgressState>()(
       setLastVisitedSubject: (lastVisitedSubject) => set({ lastVisitedSubject }),
       setUserId: (userId) => set({ userId }),
       setShareCode: (shareCode) => set({ shareCode }),
-      setTelegram: (data) => set((s) => ({
-        telegramId: data.id ?? s.telegramId,
-        telegramUsername: data.username ?? s.telegramUsername,
-        telegramPhoto: data.photo ?? s.telegramPhoto,
-        userName: data.name && !s.userName ? data.name : s.userName,
-      })),
 
       addPoints: (points) => set((s) => ({ totalPoints: s.totalPoints + points })),
 

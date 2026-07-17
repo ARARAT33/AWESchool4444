@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useProgressStore } from '@/lib/store/progress'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 
 export const SIDEBAR_NAV = [
   { href: '/', label: 'Գլխավոր', labelEn: 'Home', icon: Home },
@@ -62,7 +62,6 @@ export function SidebarNav() {
       <div className="border-t border-border p-3">
         <div className="flex items-center gap-3 rounded-lg px-2 py-2">
           <Avatar className="h-9 w-9">
-            {progress.telegramPhoto ? <AvatarImage src={progress.telegramPhoto} alt={progress.userName} /> : null}
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">

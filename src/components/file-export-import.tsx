@@ -106,10 +106,17 @@ export function ExportImportDialog({ open, onOpenChange }: ExportImportDialogPro
     }
   }
 
-  const handleShareTelegram = () => {
+  const handleShare = async () => {
     const code = progress.shareCode || progress.userId || 'aweschool'
-    const url = `https://t.me/share/url?url=${encodeURIComponent(`https://aweschool.app/?room=${code}`)}&text=${encodeURIComponent('AWESchool — իմ ուսումնական սենյակը։ Միացիր ինձ։')}`
-    window.open(url, '_blank')
+    const url = `${typeof window !== 'undefined' ? window.location.origin : ''}/messenger?room=${encodeURIComponent(code)}`
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({ title: 'AWESchool', text: 'Join my P2P room.', url })
+      } else {
+        await navigator.clipboard.writeText(url)
+        toast.success('Հղումը պատճենվեց')
+      }
+    } catch {}
   }
 
   return (
@@ -133,8 +140,8 @@ export function ExportImportDialog({ open, onOpenChange }: ExportImportDialogPro
             <Button variant="secondary" onClick={handleExportLessons} disabled={busy} className="gap-2">
               <FileJson className="h-4 w-4" /> Դասերը
             </Button>
-            <Button onClick={handleShareTelegram} disabled={busy} className="gap-2 bg-[#229ED9] hover:bg-[#1c8fc0]">
-              <Send className="h-4 w-4" /> Telegram
+            <Button onClick={handleShare} disabled={busy} className="gap-2 bg-[#229ED9] hover:bg-[#1c8fc0]">
+              <Send className="h-4 w-4" /> Հղում
             </Button>
           </div>
 

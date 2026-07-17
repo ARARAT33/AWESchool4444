@@ -14,54 +14,15 @@ export interface P2PMessage {
   iv?: string
 }
 
-export interface TelegramUser {
-  id: number
-  first_name?: string
-  last_name?: string
-  username?: string
-  photo_url?: string
-}
-
-export function getTelegramUser(): TelegramUser | null {
-  try {
-    const w = window as any
-    if (w.Telegram?.WebApp?.initDataUnsafe?.user) {
-      return w.Telegram.WebApp.initDataUnsafe.user as TelegramUser
-    }
-  } catch {}
-  return null
-}
-
-export function telegramReady(): boolean {
-  try {
-    const w = window as any
-    return !!w.Telegram?.WebApp
-  } catch {
-    return false
-  }
-}
-
-export function initTelegram() {
-  try {
-    const w = window as any
-    if (w.Telegram?.WebApp) {
-      w.Telegram.WebApp.ready()
-      w.Telegram.WebApp.expand?.()
-      w.Telegram.WebApp.setHeaderColor?.('#229ED9')
-      w.Telegram.WebApp.setBackgroundColor?.('#0d1117')
-    }
-  } catch {}
-}
-
 /**
- * Secure room code derived from a Telegram user id (or random fallback).
- * Returns a stable, shareable code like "awp-XXXX-XXXX".
+ * Generates a stable, shareable room code like "awp-XXXX-XXXX".
+ * The code is derived from an arbitrary seed (e.g. a chosen name) or random.
  */
-export function generateSecureRoomCode(telegramId?: number): string {
-  const seed = telegramId ? String(telegramId) : generateId('', 12)
+export function generateSecureRoomCode(seed?: string): string {
+  const base = seed && seed.trim() ? seed.trim() : generateId('', 12)
   let hash = 0
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0
+  for (let i = 0; i < base.length; i++) {
+    hash = (hash * 31 + base.charCodeAt(i)) >>> 0
   }
   const chars = 'abcdefghjkmnpqrstuvwxyz23456789'
   let code = ''
@@ -71,21 +32,6 @@ export function generateSecureRoomCode(telegramId?: number): string {
     code += chars[h % chars.length]
   }
   return `awp-${code.slice(0, 4)}-${code.slice(4, 8)}`
-}
-
-export function telegramShareUrl(roomCode: string): string {
-  const url = `https://aweschool.app/?room=${encodeURIComponent(roomCode)}`
-  const text = 'AWESchool - join my P2P room.'
-  return `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`
-}
-
-export function parseRoomFromUrl(): string | null {
-  try {
-    const params = new URLSearchParams(window.location.search)
-    return params.get('room')
-  } catch {
-    return null
-  }
 }
 
 export async function encryptMessage(plain: string, password: string): Promise<string> {
@@ -180,16 +126,13 @@ export class P2PManager {
   }
 
   private generateChatId(): string {
-    const tg = getTelegramUser()
-    return generateSecureRoomCode(tg?.id)
+    return generateSecureRoomCode()
   }
 
   async createGroup(): Promise<string> {
     return new Promise((resolve, reject) => {
       this.peer = new Peer()
       this.localId = this.generateGroupId()
-      const tg = getTelegramUser()
-      if (tg) this.localId = generateSecureRoomCode(tg.id) + '-gp'
 
       this.peer.on('open', () => {
         this.status = 'connecting'

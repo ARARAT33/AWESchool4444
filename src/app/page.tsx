@@ -2,13 +2,12 @@
 
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Plus, Download, Upload, Send, Sparkles } from 'lucide-react'
+import { Plus, Download, Upload, Sparkles } from 'lucide-react'
 import { useProgressStore } from '@/lib/store/progress'
 import { SubjectGrid } from '@/components/subject-grid'
 import { ExportImportDialog } from '@/components/file-export-import'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { getTelegramUser, initTelegram, telegramShareUrl } from '@/lib/p2p'
 import { useConversations } from '@/lib/ai/use-conversations'
 
 export default function Home() {
@@ -19,17 +18,6 @@ export default function Home() {
 
   useEffect(() => {
     setMounted(true)
-    initTelegram()
-    const tg = getTelegramUser()
-    if (tg) {
-      progress.setTelegram({
-        id: String(tg.id),
-        username: tg.username,
-        photo: tg.photo_url,
-        name: [tg.first_name, tg.last_name].filter(Boolean).join(' '),
-      })
-      if (!progress.shareCode) progress.setShareCode(tg.username || String(tg.id))
-    }
   }, [])
 
   if (!mounted) return null
@@ -87,21 +75,6 @@ function WelcomeScreen({ onStart }: { onStart: (name: string, avatar: string) =>
   const [name, setName] = useState('')
   const [avatar, setAvatar] = useState('🦊')
   const [step, setStep] = useState<'name' | 'avatar'>('name')
-  const progress = useProgressStore()
-
-  useEffect(() => {
-    initTelegram()
-    const tg = getTelegramUser()
-    if (tg) {
-      const suggested = [tg.first_name, tg.last_name].filter(Boolean).join(' ')
-      if (suggested) setName(suggested)
-    }
-  }, [])
-
-  const shareViaTelegram = () => {
-    const code = progress.shareCode || progress.userId || 'aweschool'
-    window.open(telegramShareUrl(code), '_blank')
-  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-violet-200 via-purple-100 to-pink-100 p-4">
@@ -132,9 +105,6 @@ function WelcomeScreen({ onStart }: { onStart: (name: string, avatar: string) =>
               />
               <Button size="lg" className="w-full" disabled={!name.trim()} onClick={() => setStep('avatar')}>
                 Հաջորդը →
-              </Button>
-              <Button variant="outline" size="sm" className="w-full gap-2 bg-[#229ED9] text-white hover:bg-[#1c8fc0]" onClick={shareViaTelegram}>
-                <Send className="h-4 w-4" /> Հրավիրել ընկերոջը Telegram-ով
               </Button>
             </div>
           ) : (

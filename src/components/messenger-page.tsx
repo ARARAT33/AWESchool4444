@@ -8,8 +8,7 @@ import {
   X, Monitor, Share2, Radio,
 } from 'lucide-react'
 import { P2PManager, P2PMessage, P2PStatus, getP2PMessageHistory, saveP2PMessage,
-  clearP2PHistory, telegramShareUrl, getTelegramUser, encryptMessage } from '@/lib/p2p'
-import { useProgressStore } from '@/lib/store/progress'
+  clearP2PHistory, encryptMessage } from '@/lib/p2p'
 import { AppLayout } from '@/components/app-layout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,7 +19,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 type P2PSessionType = 'group' | 'chat' | null
 
 function MessengerInner() {
-  const progress = useProgressStore()
   const [mounted, setMounted] = useState(false)
   const [p2pMode, setP2pMode] = useState<'group' | 'chat' | 'join'>('group')
   const [p2pRoomId, setP2pRoomId] = useState('')
@@ -207,8 +205,20 @@ function MessengerInner() {
     clearSession()
   }
 
-  const tg = getTelegramUser()
-  const shareUrl = p2pRoomId ? telegramShareUrl(p2pRoomId) : telegramShareUrl(progress.shareCode || 'aweschool')
+  const inviteUrl = typeof window !== 'undefined'
+    ? `${window.location.origin}/messenger?room=${encodeURIComponent(p2pRoomId)}`
+    : ''
+
+  const handleInvite = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({ title: 'AWESchool P2P', text: 'Join my P2P room.', url: inviteUrl })
+      } else {
+        await navigator.clipboard.writeText(inviteUrl)
+        toast.success('Invite link copied')
+      }
+    } catch {}
+  }
 
   if (!mounted) return null
 
@@ -218,9 +228,7 @@ function MessengerInner() {
         <h1 className="flex items-center gap-2 text-2xl font-bold">
           <Radio className="h-6 w-6 text-[#229ED9]" /> P2P Messenger
         </h1>
-        {tg && (
-          <span className="text-xs text-muted-foreground">Telegram: @{tg.username || tg.id}</span>
-        )}
+        <span className="text-xs text-muted-foreground">End-to-end encrypted · PeerJS</span>
       </div>
 
       {!activeSession ? (
@@ -232,34 +240,34 @@ function MessengerInner() {
               <TabsTrigger value="join" className="gap-1"><Users className="h-4 w-4" /> Join</TabsTrigger>
             </TabsList>
             <TabsContent value="group" className="space-y-3 pt-3">
-              <p className="text-sm text-muted-foreground">Create a secure group with a Telegram-derived code.</p>
+              <p className="text-sm text-muted-foreground">Create a secure group room with an encrypted P2P code.</p>
               <Button onClick={handleCreateGroup} className="w-full gap-2"><Plus className="h-4 w-4" /> Create group</Button>
             </TabsContent>
             <TabsContent value="chat" className="space-y-3 pt-3">
-              <p className="text-sm text-muted-foreground">Private chat with a secure code.</p>
+              <p className="text-sm text-muted-foreground">Private one-to-one chat with a secure code.</p>
               <Button onClick={handleCreateChat} className="w-full gap-2"><MessageSquare className="h-4 w-4" /> Create chat</Button>
             </TabsContent>
             <TabsContent value="join" className="space-y-3 pt-3">
-              <Input value={p2pRoomId} onChange={(e) => setP2pRoomId(e.target.value)} placeholder="ap2p-gp-... or ap2p-ct-..." />
+              <Input value={p2pRoomId} onChange={(e) => setP2pRoomId(e.target.value)} placeholder="awp-xxxx-xxxx or ap2p-gp-..." />
               <Button onClick={handleJoin} disabled={!p2pRoomId} className="w-full">Join</Button>
             </TabsContent>
           </Tabs>
           <div className="mt-4 flex items-center gap-2">
-            <Button variant="outline" className="flex-1 gap-2 bg-[#229ED9] text-white hover:bg-[#1c8fc0]" onClick={() => window.open(shareUrl, '_blank')}>
-              <Share2 className="h-4 w-4" /> Invite via Telegram
+            <Button variant="outline" className="flex-1 gap-2 bg-[#229ED9] text-white hover:bg-[#1c8fc0]" onClick={handleInvite} disabled={!p2pRoomId}>
+              <Share2 className="h-4 w-4" /> Invite
             </Button>
           </div>
         </Card>
       ) : (
-        <Card className="flex h-[70vh] flex-col">
-          <div className="flex items-center justify-between border-b border-border px-3 py-2">
+        <Card className="flex h-[70vh] flex-col overflow-hidden border-border bg-[#f0f2f5] dark:bg-[#17212b]">
+          <div className="flex items-center justify-between border-b border-border bg-[#229ED9] px-3 py-2 text-white">
             <div className="flex items-center gap-2">
-              <span className={`h-2.5 w-2.5 rounded-full ${p2pConnections.length ? 'bg-green-500' : 'bg-yellow-500 animate-pulse'}`} />
+              <span className={`h-2.5 w-2.5 rounded-full ${p2pConnections.length ? 'bg-green-300' : 'bg-yellow-300 animate-pulse'}`} />
               <span className="font-mono text-xs">{p2pRoomId}</span>
             </div>
             <div className="flex items-center gap-1">
               <Button size="icon" variant="ghost" onClick={handleCopy}><Copy className="h-4 w-4" /></Button>
-              <Button size="icon" variant="ghost" onClick={() => window.open(shareUrl, '_blank')}><Share2 className="h-4 w-4 text-[#229ED9]" /></Button>
+              <Button size="icon" variant="ghost" onClick={handleInvite}><Share2 className="h-4 w-4 text-[#229ED9]" /></Button>
               <Button size="icon" variant="ghost" onClick={handleClose}><X className="h-4 w-4" /></Button>
             </div>
           </div>
@@ -272,38 +280,51 @@ function MessengerInner() {
             </div>
           )}
 
-          <ScrollArea className="flex-1 p-3">
+          <ScrollArea className="flex-1 bg-[#e6ebee] p-3 dark:bg-[#0e1621]">
             {p2pMessages.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">Chat started. Send a message.</p>
             ) : (
               p2pMessages.map((m) => (
-                <div key={m.id} className={`mb-2 text-sm ${m.from === 'me' ? 'text-right' : 'text-left'}`}>
-                  <span className={`inline-block max-w-[80%] rounded-lg px-2 py-1 ${m.from === 'me' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
-                    <span className="block text-[10px] opacity-70">{m.from === 'me' ? 'You' : m.from.slice(0, 12)}</span>
-                    {m.text}
-                  </span>
+                <div key={m.id} className={`mb-1.5 flex ${m.from === 'me' ? 'justify-end' : 'justify-start'}`}>
+                  <div
+                    className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm shadow-sm ${
+                      m.from === 'me'
+                        ? 'rounded-br-md bg-[#229ED9] text-white'
+                        : 'rounded-bl-md bg-white text-gray-900 dark:bg-[#182533] dark:text-gray-100'
+                    }`}
+                  >
+                    {m.from !== 'me' && (
+                      <span className="block text-[11px] font-semibold text-[#229ED9]">
+                        {m.from.slice(0, 12)}
+                      </span>
+                    )}
+                    <span className="whitespace-pre-wrap break-words">{m.text}</span>
+                    <span className={`ml-2 inline-block text-[10px] ${m.from === 'me' ? 'text-white/70' : 'text-muted-foreground'}`}>
+                      {m.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
                 </div>
               ))
             )}
           </ScrollArea>
 
-          <div className="space-y-2 border-t border-border p-3">
+          <div className="border-t border-border bg-[#f0f2f5] p-2 dark:bg-[#17212b]">
             <div className="flex items-center gap-2">
-              <button onClick={() => setEncrypt((v) => !v)} className={`rounded px-2 py-1 text-[10px] ${encrypt ? 'bg-green-600/20 text-green-500' : 'bg-muted text-muted-foreground'}`} title="AES-GCM encryption">
-                {encrypt ? 'Lock Encrypt' : 'Unlock Encrypt'}
+              <button onClick={() => setEncrypt((v) => !v)} className={`shrink-0 rounded-full px-2 py-1 text-[10px] ${encrypt ? 'bg-green-600/20 text-green-500' : 'bg-muted text-muted-foreground'}`} title="AES-GCM encryption">
+                {encrypt ? '🔒' : '🔓'}
               </button>
               <input ref={fileInputRef} type="file" className="hidden" onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} />
-              <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}><FileText className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="shrink-0" onClick={() => fileInputRef.current?.click()}><FileText className="h-4 w-4" /></Button>
               {!inCall ? (
-                <Button variant="outline" size="sm" onClick={async () => { const c = p2pRef.current?.getConnections(); if (c && c[0]) { await p2pRef.current?.startCall(c[0], true, true); setInCall(true) } }}><Phone className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" className="shrink-0" onClick={async () => { const c = p2pRef.current?.getConnections(); if (c && c[0]) { await p2pRef.current?.startCall(c[0], true, true); setInCall(true) } }}><Phone className="h-4 w-4" /></Button>
               ) : (
-                <Button variant="destructive" size="sm" onClick={() => { p2pRef.current?.endAllCalls(); setInCall(false); setRemoteStream(null) }}><X className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" className="shrink-0 text-red-500" onClick={() => { p2pRef.current?.endAllCalls(); setInCall(false); setRemoteStream(null) }}><X className="h-4 w-4" /></Button>
               )}
-              <Button variant="outline" size="sm" onClick={async () => { const c = p2pRef.current?.getConnections(); if (c && c[0]) { await p2pRef.current?.startScreenShare(c[0]); setInScreenShare(true) } }}><Monitor className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="shrink-0" onClick={async () => { const c = p2pRef.current?.getConnections(); if (c && c[0]) { await p2pRef.current?.startScreenShare(c[0]); setInScreenShare(true) } }}><Monitor className="h-4 w-4" /></Button>
             </div>
-            <div className="flex gap-2">
-              <Input value={p2pInput} onChange={(e) => setP2pInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') handleSend() }} placeholder="Message..." />
-              <Button onClick={handleSend}><Send className="h-4 w-4" /></Button>
+            <div className="mt-2 flex items-center gap-2">
+              <Input value={p2pInput} onChange={(e) => setP2pInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') handleSend() }} placeholder="Message..." className="rounded-full border-border bg-white dark:bg-[#0e1621]" />
+              <Button onClick={handleSend} size="icon" className="shrink-0 rounded-full bg-[#229ED9] hover:bg-[#1c8fc0]"><Send className="h-4 w-4" /></Button>
             </div>
           </div>
         </Card>
