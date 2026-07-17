@@ -2,10 +2,10 @@
 'use client'
 
 import { useProgressStore } from '@/lib/store/progress'
-import { Bot, User, Loader2, Copy, Check } from 'lucide-react'
+import { Bot, User, Loader2, Copy, Check, Code2 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { toast } from 'sonner'
 
 interface ChatMessageProps {
@@ -17,6 +17,82 @@ interface ChatMessageProps {
     error?: boolean
   }
   streaming?: boolean
+}
+
+function CodeBlock({ code, language }: { code: string; language?: string }) {
+  const [copied, setCopied] = useState(false)
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(code)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+    toast.success('Code copied')
+  }
+
+  return (
+    <div className="relative group mt-2 mb-2">
+      <div className="flex items-center justify-between bg-slate-800 text-slate-200 px-3 py-1.5 rounded-t-lg text-xs">
+        <span className="flex items-center gap-1.5">
+          <Code2 className="h-3.5 w-3.5" />
+          {language || 'code'}
+        </span>
+        <button
+          onClick={handleCopy}
+          className="flex items-center gap-1 text-slate-400 hover:text-white transition-colors"
+        >
+          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? 'Պատճենված' : 'Պատճենել'}
+        </button>
+      </div>
+      <pre className="bg-slate-900 text-slate-100 p-3 rounded-b-lg overflow-x-auto text-xs leading-relaxed">
+        <code>{code}</code>
+      </pre>
+    </div>
+  )
+}
+
+function MessageContent({ content }: { content: string }) {
+  const parts = useMemo(() => {
+    const segments: { type: 'text' | 'code'; content: string; language?: string }[] = []
+    const regex = /```(\w+)?\n?([\s\S]*?)```/g
+    let lastIndex = 0
+    let match
+
+    while ((match = regex.exec(content)) !== null) {
+      if (match.index > lastIndex) {
+        segments.push({
+          type: 'text',
+          content: content.slice(lastIndex, match.index)
+        })
+      }
+      segments.push({
+        type: 'code',
+        language: match[1] || 'code',
+        content: match[2].trim()
+      })
+      lastIndex = match.index + match[0].length
+    }
+
+    if (lastIndex < content.length) {
+      segments.push({
+        type: 'text',
+        content: content.slice(lastIndex)
+      })
+    }
+
+    return segments
+  }, [content])
+
+  return (
+    <div className="text-sm md:text-base leading-relaxed whitespace-pre-wrap break-words">
+      {parts.map((part, i) => {
+        if (part.type === 'code') {
+          return <CodeBlock key={i} code={part.content} language={part.language} />
+        }
+        return <span key={i}>{part.content}</span>
+      })}
+    </div>
+  )
 }
 
 export function ChatMessageBubble({ message, streaming }: ChatMessageProps) {
@@ -42,13 +118,19 @@ export function ChatMessageBubble({ message, streaming }: ChatMessageProps) {
         {message.role === 'user' ? (avatar || '👤') : <Bot className="w-5 h-5 text-violet-600" />}
       </div>
       <div className={cn(
-        'group relative p-3 rounded-2xl text-sm md:text-base leading-relaxed max-w-[85%]',
+        'group relative p-3 rounded-2xl max-w-[85%]',
         message.role === 'user'
           ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-tr-none'
           : 'bg-white border border-violet-100 text-gray-800 rounded-tl-none shadow-md',
         message.error && 'bg-red-100 border-red-300 text-red-800'
       )}>
-        {message.content}
+        {message.role === 'assistant' ? (
+          <MessageContent content={message.content} />
+        ) : (
+          <div className="text-sm md:text-base leading-relaxed whitespace-pre-wrap break-words">
+            {message.content}
+          </div>
+        )}
         {streaming && <Loader2 className="inline-block ml-2 h-4 w-4 animate-spin" />}
         {message.modelName && <p className="text-xs text-gray-500 mt-1">({message.modelName})</p>}
         

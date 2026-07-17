@@ -70,3 +70,12 @@ export function generateEncryptionKey(): string {
   crypto.getRandomValues(array)
   return Array.from(array, b => b.toString(16).padStart(2, '0')).join('')
 }
+
+export function generateId(prefix: string, length: number): string {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
+  let result = prefix
+  for (let i = 0; i < length; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length))
+  }
+  return result
+}

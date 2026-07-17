@@ -1,30 +1,93 @@
 import { Peer } from 'peerjs'
 
-type P2PStatus = 'idle' | 'connecting' | 'connected' | 'error'
+export type P2PStatus = 'idle' | 'connecting' | 'connected' | 'error'
+export type P2PMessageType = 'text' | 'file' | 'call-offer' | 'call-answer' | 'call-end' | 'group-invite'
+
+export interface P2PMessage {
+  type: P2PMessageType
+  payload: any
+  senderId: string
+  timestamp: number
+}
+
+export interface P2PConnection {
+  id: string
+  peer: Peer
+  conn: any
+  isInitiator: boolean
+  isGroup: boolean
+}
 
 export class P2PManager {
   peer: Peer | null = null
-  conn: any = null
+  connections: Map<string, P2PConnection> = new Map()
   status: P2PStatus = 'idle'
-  onMessage: ((data: any) => void) | null = null
+  localId: string | null = null
+  onMessage: ((msg: P2PMessage, fromId: string) => void) | null = null
   onStatusChange: ((status: P2PStatus) => void) | null = null
+  onConnectionChange: ((connections: string[]) => void) | null = null
 
-  async createRoom(): Promise<string> {
+  private generateGroupId(): string {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
+    let id = 'ap2p-gp-'
+    for (let i = 0; i < 8; i++) {
+      id += chars.charAt(Math.floor(Math.random() * chars.length))
+    }
+    return id
+  }
+
+  private generateChatId(): string {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
+    const len = 10 + Math.floor(Math.random() * 6)
+    let id = 'ap2p-ct-'
+    for (let i = 0; i < len; i++) {
+      id += chars.charAt(Math.floor(Math.random() * chars.length))
+    }
+    return id
+  }
+
+  async createGroup(): Promise<string> {
     return new Promise((resolve, reject) => {
       this.peer = new Peer()
-      this.peer.on('open', (id) => {
+      this.localId = this.generateGroupId()
+
+      this.peer.on('open', () => {
         this.status = 'connecting'
         this.onStatusChange?.('connecting')
-        resolve(id)
+        resolve(this.localId!)
       })
+
+      this.peer.on('connection', (conn) => {
+        this.setupConnection(conn, conn.peer, true)
+      })
+
       this.peer.on('error', (err) => {
         this.status = 'error'
         this.onStatusChange?.('error')
         reject(err)
       })
+    })
+  }
+
+  async createChat(): Promise<string> {
+    return new Promise((resolve, reject) => {
+      this.peer = new Peer()
+      this.localId = this.generateChatId()
+
+      this.peer.on('open', () => {
+        this.status = 'connecting'
+        this.onStatusChange?.('connecting')
+        resolve(this.localId!)
+      })
+
       this.peer.on('connection', (conn) => {
-        this.conn = conn
-        this.setupConnection(conn)
+        this.setupConnection(conn, conn.peer, true)
+      })
+
+      this.peer.on('error', (err) => {
+        this.status = 'error'
+        this.onStatusChange?.('error')
+        reject(err)
       })
     })
   }
@@ -32,21 +95,18 @@ export class P2PManager {
   async joinRoom(roomId: string): Promise<void> {
     return new Promise((resolve, reject) => {
       this.peer = new Peer()
+      this.localId = this.generateChatId()
+
       this.peer.on('open', () => {
         this.status = 'connecting'
         this.onStatusChange?.('connecting')
-        const conn = this.peer!.connect(roomId)
+        const conn = this.peer!.connect(roomId, { reliable: true })
+        this.setupConnection(conn, roomId, false)
         conn.on('open', () => {
-          this.conn = conn
-          this.setupConnection(conn)
           resolve()
         })
-        conn.on('error', (err) => {
-          this.status = 'error'
-          this.onStatusChange?.('error')
-          reject(err)
-        })
       })
+
       this.peer.on('error', (err) => {
         this.status = 'error'
         this.onStatusChange?.('error')
@@ -55,36 +115,79 @@ export class P2PManager {
     })
   }
 
-  private setupConnection(conn: any) {
+  private setupConnection(conn: any, remoteId: string, isInitiator: boolean) {
     conn.on('open', () => {
       this.status = 'connected'
       this.onStatusChange?.('connected')
+      this.connections.set(remoteId, {
+        id: remoteId,
+        peer: this.peer!,
+        conn,
+        isInitiator,
+        isGroup: remoteId.startsWith('ap2p-gp-'),
+      })
+      this.onConnectionChange?.(Array.from(this.connections.keys()))
     })
+
     conn.on('data', (data: any) => {
-      this.onMessage?.(data)
+      if (this.onMessage) {
+        this.onMessage(data, remoteId)
+      }
     })
+
     conn.on('close', () => {
-      this.status = 'idle'
-      this.onStatusChange?.('idle')
+      this.connections.delete(remoteId)
+      this.onConnectionChange?.(Array.from(this.connections.keys()))
+      if (this.connections.size === 0) {
+        this.status = 'idle'
+        this.onStatusChange?.('idle')
+      }
     })
+
     conn.on('error', () => {
-      this.status = 'error'
-      this.onStatusChange?.('error')
+      this.connections.delete(remoteId)
+      this.onConnectionChange?.(Array.from(this.connections.keys()))
     })
   }
 
-  send(data: any) {
-    if (this.conn && this.status === 'connected') {
-      this.conn.send(data)
+  send(toId: string, message: P2PMessage) {
+    const connection = this.connections.get(toId)
+    if (connection && connection.conn.open) {
+      connection.conn.send(message)
+      return true
     }
+    return false
+  }
+
+  broadcast(message: P2PMessage, excludeId?: string) {
+    let sent = 0
+    this.connections.forEach((conn, id) => {
+      if (id !== excludeId) {
+        if (this.send(id, message)) sent++
+      }
+    })
+    return sent
+  }
+
+  getConnections(): string[] {
+    return Array.from(this.connections.keys())
+  }
+
+  isConnected(toId: string): boolean {
+    const conn = this.connections.get(toId)
+    return conn?.conn.open ?? false
   }
 
   destroy() {
-    this.conn?.close()
+    this.connections.forEach((conn) => {
+      try { conn.conn.close() } catch {}
+    })
+    this.connections.clear()
     this.peer?.destroy()
-    this.conn = null
     this.peer = null
+    this.localId = null
     this.status = 'idle'
     this.onStatusChange?.('idle')
+    this.onConnectionChange?.([])
   }
 }

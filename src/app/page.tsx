@@ -1,24 +1,27 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { nanoid } from 'nanoid'
 import { motion } from 'framer-motion'
 import { toast } from 'sonner'
 import {
   Plus, MessageSquare, Trash2, Settings, Share2,
-  Download, Upload, Bot, Menu, ArrowLeft, Users, Copy, Check
+  Download, Upload, Bot, Menu, ArrowLeft, Users, Copy, Check,
+  FileText, Phone, Video, Hash
 } from 'lucide-react'
 import { useConversations } from '@/lib/ai/use-conversations'
 import { useProgressStore } from '@/lib/store/progress'
 import { ChatInterface } from '@/components/ai/chat-interface'
 import { AiSettings } from '@/components/ai/ai-settings'
-import { encryptData, decryptData } from '@/lib/crypto'
-import { P2PManager } from '@/lib/p2p'
+import { encryptData, decryptData, generateId } from '@/lib/crypto'
+import { P2PManager, P2PMessage, P2PStatus } from '@/lib/p2p'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -35,16 +38,15 @@ export default function Home() {
   const [mounted, setMounted] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [p2pOpen, setP2pOpen] = useState(false)
-  const [exportOpen, setExportOpen] = useState(false)
-  const [importOpen, setImportOpen] = useState(false)
-  const [p2pMode, setP2pMode] = useState<'create' | 'join'>('create')
+  const [p2pMode, setP2pMode] = useState<'group' | 'chat' | 'join'>('group')
   const [p2pRoomId, setP2pRoomId] = useState('')
-  const [p2pStatus, setP2pStatus] = useState<string>('idle')
-  const [exportPassword, setExportPassword] = useState('')
-  const [importPassword, setImportPassword] = useState('')
-  const [importData, setImportData] = useState('')
+  const [p2pStatus, setP2pStatus] = useState<P2PStatus>('idle')
+  const [p2pConnections, setP2pConnections] = useState<string[]>([])
   const [copied, setCopied] = useState(false)
-  const [shareKey, setShareKey] = useState('')
+  const [p2pMessages, setP2pMessages] = useState<{id: string, text: string, from: string, time: Date}[]>([])
+  const [p2pInput, setP2pInput] = useState('')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const p2pRef = useRef<P2PManager | null>(null)
 
@@ -67,115 +69,92 @@ export default function Home() {
     deleteConversation(id)
   }, [deleteConversation])
 
-  const handleExportConversations = async () => {
-    if (!exportPassword) {
-      toast.error(t('file.password_required') || 'Password is required')
-      return
-    }
+  const handleExportAll = async () => {
     try {
-      const data = JSON.stringify({ conversations, exportedAt: Date.now() })
-      const encrypted = await encryptData(data, exportPassword)
-      const blob = new Blob([encrypted], { type: 'application/json' })
+      const allData: any = {
+        version: '1.0',
+        exportedAt: Date.now(),
+        conversations: JSON.parse(localStorage.getItem('ai-conversations-storage') || '{"state":{"conversations":[]}}').state.conversations,
+        settings: JSON.parse(localStorage.getItem('ai-config-storage') || '{}'),
+        progress: JSON.parse(localStorage.getItem('aweschool-progress') || '{}')
+      }
+      const blob = new Blob([JSON.stringify(allData, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `awe-chats-${new Date().toISOString().slice(0,10)}.json`
+      a.download = `aweschool-backup-${new Date().toISOString().slice(0,10)}.json`
       a.click()
       URL.revokeObjectURL(url)
-      toast.success(t('file.exported') || 'Exported successfully')
-      setExportOpen(false)
-      setExportPassword('')
+      toast.success('Բոլոր տվյալները արտահանվեցին')
     } catch (err) {
-      toast.error(t('file.export_error') || 'Export failed')
+      toast.error('Արտահանումը ձախողվեց')
     }
   }
 
-  const handleExportSettings = async () => {
-    if (!exportPassword) {
-      toast.error(t('file.password_required') || 'Password is required')
-      return
-    }
-    try {
-      const aiConfig = localStorage.getItem('ai-config-storage')
-      const data = JSON.stringify({ settings: JSON.parse(aiConfig || '{}'), exportedAt: Date.now() })
-      const encrypted = await encryptData(data, exportPassword)
-      const blob = new Blob([encrypted], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `awe-settings-${new Date().toISOString().slice(0,10)}.json`
-      a.click()
-      URL.revokeObjectURL(url)
-      toast.success(t('file.exported') || 'Exported successfully')
-      setExportOpen(false)
-      setExportPassword('')
-    } catch (err) {
-      toast.error(t('file.export_error') || 'Export failed')
-    }
-  }
-
-  const handleImportConversations = async () => {
-    if (!importPassword || !importData) {
-      toast.error(t('file.password_required') || 'Password and data are required')
-      return
-    }
-    try {
-      const decrypted = await decryptData(importData, importPassword)
-      const data = JSON.parse(decrypted)
-      if (data.conversations && Array.isArray(data.conversations)) {
-        const current = localStorage.getItem('ai-conversations-storage')
-        if (current) {
-          const parsed = JSON.parse(current)
-          const existingIds = new Set(parsed.state.conversations.map((c: any) => c.id))
-          const newConversations = data.conversations.filter((c: any) => !existingIds.has(c.id))
-          parsed.state.conversations = [...newConversations, ...parsed.state.conversations]
-          localStorage.setItem('ai-conversations-storage', JSON.stringify(parsed))
-          toast.success(t('file.imported') || 'Imported successfully')
-          setTimeout(() => window.location.reload(), 500)
+  const handleImportAll = () => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'application/json'
+    input.onchange = async (e: any) => {
+      const file = e.target.files?.[0]
+      if (!file) return
+      try {
+        const text = await file.text()
+        const data = JSON.parse(text)
+        if (data.conversations) {
+          const current = localStorage.getItem('ai-conversations-storage')
+          if (current) {
+            const parsed = JSON.parse(current)
+            parsed.state.conversations = [...(data.conversations || []), ...parsed.state.conversations]
+            localStorage.setItem('ai-conversations-storage', JSON.stringify(parsed))
+          }
         }
-      } else {
-        toast.error(t('file.invalid') || 'Invalid data format')
-      }
-    } catch (err) {
-      toast.error(t('file.decrypt_error') || 'Decryption failed. Wrong password?')
-    }
-  }
-
-  const handleImportSettings = async () => {
-    if (!importPassword || !importData) {
-      toast.error(t('file.password_required') || 'Password and data are required')
-      return
-    }
-    try {
-      const decrypted = await decryptData(importData, importPassword)
-      const data = JSON.parse(decrypted)
-      if (data.settings) {
-        localStorage.setItem('ai-config-storage', JSON.stringify(data.settings))
-        toast.success(t('file.imported') || 'Imported successfully')
+        if (data.settings) {
+          localStorage.setItem('ai-config-storage', JSON.stringify(data.settings))
+        }
+        if (data.progress) {
+          localStorage.setItem('aweschool-progress', JSON.stringify(data.progress))
+        }
+        toast.success('Բոլոր տվյալները ներմուծվեցին')
         setTimeout(() => window.location.reload(), 500)
-      } else {
-        toast.error(t('file.invalid') || 'Invalid data format')
+      } catch {
+        toast.error('Ներմուծումը ձախողվեց')
       }
-    } catch (err) {
-      toast.error(t('file.decrypt_error') || 'Decryption failed. Wrong password?')
     }
+    input.click()
   }
 
-  const handleCreateP2P = async () => {
+  const handleCreateP2PGroup = async () => {
     try {
       const manager = new P2PManager()
       p2pRef.current = manager
       manager.onStatusChange = setP2pStatus
-      manager.onMessage = (data) => {
-        if (data.type === 'chat' && data.payload) {
-          toast.info(`Peer: ${data.payload.content}`)
-        }
+      manager.onMessage = (msg: P2PMessage, fromId: string) => {
+        handleP2PMessage(msg, fromId)
       }
-      const roomId = await manager.createRoom()
-      setP2pRoomId(roomId)
-      setShareKey(roomId)
+      manager.onConnectionChange = setP2pConnections
+      const groupId = await manager.createGroup()
+      setP2pRoomId(groupId)
+      toast.success(`Խումբ ստեղծվեց: ${groupId}`)
     } catch (err) {
-      toast.error('Failed to create P2P room')
+      toast.error('Խմբը ստեղծել չհաջողվեց')
+    }
+  }
+
+  const handleCreateP2PChat = async () => {
+    try {
+      const manager = new P2PManager()
+      p2pRef.current = manager
+      manager.onStatusChange = setP2pStatus
+      manager.onMessage = (msg: P2PMessage, fromId: string) => {
+        handleP2PMessage(msg, fromId)
+      }
+      manager.onConnectionChange = setP2pConnections
+      const chatId = await manager.createChat()
+      setP2pRoomId(chatId)
+      toast.success(`Չատ ստեղծվեց: ${chatId}`)
+    } catch (err) {
+      toast.error('Չատը ստեղծել չհաջողվեց')
     }
   }
 
@@ -185,15 +164,67 @@ export default function Home() {
       const manager = new P2PManager()
       p2pRef.current = manager
       manager.onStatusChange = setP2pStatus
-      manager.onMessage = (data) => {
-        if (data.type === 'chat' && data.payload) {
-          toast.info(`Peer: ${data.payload.content}`)
-        }
+      manager.onMessage = (msg: P2PMessage, fromId: string) => {
+        handleP2PMessage(msg, fromId)
       }
+      manager.onConnectionChange = setP2pConnections
       await manager.joinRoom(p2pRoomId)
+      toast.success('Միացաւ')
     } catch (err) {
-      toast.error('Failed to join P2P room')
+      toast.error('Միանալ չհաջողվեց')
     }
+  }
+
+  const handleP2PMessage = (msg: P2PMessage, fromId: string) => {
+    const newMsg = {
+      id: nanoid(),
+      text: msg.type === 'text' ? msg.payload.content : `[${msg.type}]`,
+      from: fromId,
+      time: new Date(msg.timestamp)
+    }
+    setP2pMessages(prev => [...prev, newMsg])
+  }
+
+  const handleSendP2PMessage = () => {
+    if (!p2pInput.trim() || !p2pRef.current) return
+    const msg: P2PMessage = {
+      type: 'text',
+      payload: { content: p2pInput },
+      senderId: p2pRef.current.localId || '',
+      timestamp: Date.now()
+    }
+    const connections = p2pRef.current.getConnections()
+    if (connections.length > 0) {
+      p2pRef.current.broadcast(msg)
+      setP2pMessages(prev => [...prev, {
+        id: nanoid(),
+        text: p2pInput,
+        from: 'me',
+        time: new Date()
+      }])
+      setP2pInput('')
+    }
+  }
+
+  const handleSendFile = () => {
+    if (!selectedFile || !p2pRef.current) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const msg: P2PMessage = {
+        type: 'file',
+        payload: {
+          name: selectedFile.name,
+          size: selectedFile.size,
+          data: reader.result as string
+        },
+        senderId: p2pRef.current!.localId || '',
+        timestamp: Date.now()
+      }
+      p2pRef.current!.broadcast(msg)
+      toast.success('Ֆայլը ուղարկվեց')
+      setSelectedFile(null)
+    }
+    reader.readAsDataURL(selectedFile)
   }
 
   const handleCopyRoomId = async () => {
@@ -201,20 +232,9 @@ export default function Home() {
       await navigator.clipboard.writeText(p2pRoomId)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
-      toast.success('Room ID copied')
+      toast.success('ID-ն պատճենվեց')
     } catch {
-      toast.error('Failed to copy')
-    }
-  }
-
-  const handleShareChat = () => {
-    if (navigator.share) {
-      navigator.share({
-        title: 'AWESchool Chat',
-        text: `Join my AI chat: ${shareKey || p2pRoomId}`,
-      })
-    } else {
-      handleCopyRoomId()
+      toast.error('Պատճենել չհաջողվեց')
     }
   }
 
@@ -284,10 +304,10 @@ export default function Home() {
           <Button variant="ghost" size="sm" onClick={() => setP2pOpen(true)} className="w-full justify-start gap-2">
             <Users className="h-4 w-4" /> P2P Կիսվել
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setExportOpen(true)} className="w-full justify-start gap-2">
+          <Button variant="ghost" size="sm" onClick={handleExportAll} className="w-full justify-start gap-2">
             <Download className="h-4 w-4" /> Աpexպորտ
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setImportOpen(true)} className="w-full justify-start gap-2">
+          <Button variant="ghost" size="sm" onClick={handleImportAll} className="w-full justify-start gap-2">
             <Upload className="h-4 w-4" /> Ներմուծում
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setView('settings')} className="w-full justify-start gap-2">
@@ -358,10 +378,10 @@ export default function Home() {
                     <Button variant="ghost" size="sm" onClick={() => { setP2pOpen(true); setSidebarOpen(false) }} className="w-full justify-start gap-2">
                       <Users className="h-4 w-4" /> P2P Կիսվել
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => { setExportOpen(true); setSidebarOpen(false) }} className="w-full justify-start gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => { handleExportAll(); setSidebarOpen(false) }} className="w-full justify-start gap-2">
                       <Download className="h-4 w-4" /> Աpexպորտ
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => { setImportOpen(true); setSidebarOpen(false) }} className="w-full justify-start gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => { handleImportAll(); setSidebarOpen(false) }} className="w-full justify-start gap-2">
                       <Upload className="h-4 w-4" /> Ներմուծում
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => { setView('settings'); setSidebarOpen(false) }} className="w-full justify-start gap-2">
@@ -382,146 +402,200 @@ export default function Home() {
         )}
       </main>
 
-      {/* Export Dialog */}
-      <Dialog open={exportOpen} onOpenChange={setExportOpen}>
+      {/* Instant Export/Import Dialogs */}
+      <Dialog open={false} onOpenChange={() => {}}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Աpexպորտ</DialogTitle>
+            <DialogTitle>Աpexպորտ / Ներմուծում</DialogTitle>
             <DialogDescription>
-              Ներմուծիր ծածկագրավորման գաղտնաբառ և ընտրիր տվյալները արտահանելու համար։
+              Բոլոր տվյալները արտահանվում/ներմուծվում են անմիջապես
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <Label>Գաղտնաբառ (encryption)</Label>
-              <Input
-                type="password"
-                value={exportPassword}
-                onChange={(e) => setExportPassword(e.target.value)}
-                placeholder="Enter encryption password"
-              />
-            </div>
-            <div className="flex gap-2">
-              <Button onClick={handleExportConversations} className="flex-1">
-                <Download className="h-4 w-4 mr-2" /> Զրույցներ
-              </Button>
-              <Button onClick={handleExportSettings} variant="outline" className="flex-1">
-                <Settings className="h-4 w-4 mr-2" /> Կարգավորումներ
-              </Button>
+            <div className="grid grid-cols-2 gap-4">
+              <Card className="p-4 text-center cursor-pointer hover:bg-accent" onClick={handleExportAll}>
+                <Download className="h-8 w-8 mx-auto mb-2 text-green-600" />
+                <p className="font-medium">Արտահանել բոլորը</p>
+                <p className="text-xs text-muted-foreground">Chat, Settings, Progress</p>
+              </Card>
+              <Card className="p-4 text-center cursor-pointer hover:bg-accent" onClick={handleImportAll}>
+                <Upload className="h-8 w-8 mx-auto mb-2 text-blue-600" />
+                <p className="font-medium">Ներմուծել բոլորը</p>
+                <p className="text-xs text-muted-foreground">Ընտրիր JSON ֆայլ</p>
+              </Card>
             </div>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* Import Dialog */}
-      <Dialog open={importOpen} onOpenChange={setImportOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Ներմուծում</DialogTitle>
-            <DialogDescription>
-              Ներմուծիր ծածկագրավորման գաղտնաբառ և տվյալները։
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label>Գաղտնաբառ</Label>
-              <Input
-                type="password"
-                value={importPassword}
-                onChange={(e) => setImportPassword(e.target.value)}
-                placeholder="Enter decryption password"
-              />
-            </div>
-            <div>
-              <Label>Տվյալներ (JSON)</Label>
-              <Textarea
-                value={importData}
-                onChange={(e) => setImportData(e.target.value)}
-                placeholder="Paste encrypted JSON here"
-                rows={4}
-              />
-            </div>
-            <div className="flex gap-2">
-              <Button onClick={handleImportConversations} className="flex-1">
-                <Upload className="h-4 w-4 mr-2" /> Զրույցներ
-              </Button>
-              <Button onClick={handleImportSettings} variant="outline" className="flex-1">
-                <Settings className="h-4 w-4 mr-2" /> Կարգավորումներ
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* P2P Dialog */}
+      {/* P2P Dialog with 3 Tabs */}
       <Dialog open={p2pOpen} onOpenChange={setP2pOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>P2P Կիսվել</DialogTitle>
             <DialogDescription>
-              Կիսիր քո զրույցը ուղիղ P2P կապով՝ առանց սերվերի։
+              Անվտանգ P2P կապ՝ ծածկագրավորմամբ
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="flex gap-2">
-              <Button
-                variant={p2pMode === 'create' ? 'default' : 'outline'}
-                onClick={() => setP2pMode('create')}
-                className="flex-1"
-              >
-                Ստեղծել սենյակ
-              </Button>
-              <Button
-                variant={p2pMode === 'join' ? 'default' : 'outline'}
-                onClick={() => setP2pMode('join')}
-                className="flex-1"
-              >
-                Մտնել սենյակ
-              </Button>
-            </div>
+          <Tabs value={p2pMode} onValueChange={(v) => setP2pMode(v as any)} className="w-full">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="group" className="gap-1.5">
+                <Hash className="h-4 w-4" /> Խումբ
+              </TabsTrigger>
+              <TabsTrigger value="chat" className="gap-1.5">
+                <MessageSquare className="h-4 w-4" /> Չատ
+              </TabsTrigger>
+              <TabsTrigger value="join" className="gap-1.5">
+                <Users className="h-4 w-4" /> Միանալ
+              </TabsTrigger>
+            </TabsList>
 
-            {p2pMode === 'create' && (
-              <div className="space-y-3">
+            <TabsContent value="group" className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium"> Խումբ ստեղծել</p>
+                  <p className="text-xs text-muted-foreground">Ժամանակավոր ID (ap2p-gp-XXXXXXXX)</p>
+                </div>
                 {!p2pRoomId ? (
-                  <Button onClick={handleCreateP2P} className="w-full">
-                    <Users className="h-4 w-4 mr-2" /> Ստեղծել P2P սենյակ
+                  <Button onClick={handleCreateP2PGroup} size="sm">
+                    <Hash className="h-4 w-4 mr-1" /> Ստեղծել
                   </Button>
                 ) : (
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Input value={p2pRoomId} readOnly className="font-mono text-sm" />
-                      <Button variant="outline" size="icon" onClick={handleCopyRoomId}>
-                        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                      </Button>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <div className={`w-2 h-2 rounded-full ${p2pStatus === 'connected' ? 'bg-green-500' : p2pStatus === 'connecting' ? 'bg-yellow-500 animate-pulse' : 'bg-gray-400'}`} />
-                      {p2pStatus === 'connected' ? 'Կապը հաստատված է' : p2pStatus === 'connecting' ? 'Կապի մշակում...' : 'Սպասում կապին'}
-                    </div>
-                    <Button onClick={handleShareChat} className="w-full">
-                      <Share2 className="h-4 w-4 mr-2" /> Կիսվել
+                  <div className="flex items-center gap-2">
+                    <Input value={p2pRoomId} readOnly className="font-mono text-xs w-40" />
+                    <Button variant="outline" size="icon" onClick={handleCopyRoomId}>
+                      {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                     </Button>
                   </div>
                 )}
               </div>
-            )}
-
-            {p2pMode === 'join' && (
-              <div className="space-y-3">
-                <Input
-                  value={p2pRoomId}
-                  onChange={(e) => setP2pRoomId(e.target.value)}
-                  placeholder="Մուտքագրիր սենյակի ID-ն"
-                  className="font-mono"
+              {p2pRoomId && p2pRoomId.startsWith('ap2p-gp-') && (
+                <P2PChatArea
+                  connections={p2pConnections}
+                  messages={p2pMessages}
+                  input={p2pInput}
+                  onInputChange={setP2pInput}
+                  onSend={handleSendP2PMessage}
+                  onFileSelect={setSelectedFile}
+                  onSendFile={handleSendFile}
+                  selectedFile={selectedFile}
                 />
+              )}
+            </TabsContent>
+
+            <TabsContent value="chat" className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium">Չատ ստեղծել</p>
+                  <p className="text-xs text-muted-foreground">Մշակուն ID (ap2p-ct-XXXXXXXXXXXX)</p>
+                </div>
+                {!p2pRoomId ? (
+                  <Button onClick={handleCreateP2PChat} size="sm">
+                    <MessageSquare className="h-4 w-4 mr-1" /> Ստեղծել
+                  </Button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Input value={p2pRoomId} readOnly className="font-mono text-xs w-40" />
+                    <Button variant="outline" size="icon" onClick={handleCopyRoomId}>
+                      {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    </Button>
+                  </div>
+                )}
+              </div>
+              {p2pRoomId && p2pRoomId.startsWith('ap2p-ct-') && (
+                <P2PChatArea
+                  connections={p2pConnections}
+                  messages={p2pMessages}
+                  input={p2pInput}
+                  onInputChange={setP2pInput}
+                  onSend={handleSendP2PMessage}
+                  onFileSelect={setSelectedFile}
+                  onSendFile={handleSendFile}
+                  selectedFile={selectedFile}
+                />
+              )}
+            </TabsContent>
+
+            <TabsContent value="join" className="space-y-4">
+              <div className="space-y-3">
+                <div>
+                  <Label>Մուտքագրիր ID-ն</Label>
+                  <Input
+                    value={p2pRoomId}
+                    onChange={(e) => setP2pRoomId(e.target.value)}
+                    placeholder="ap2p-gp-... կամ ap2p-ct-..."
+                    className="font-mono"
+                  />
+                </div>
                 <Button onClick={handleJoinP2P} className="w-full" disabled={!p2pRoomId}>
-                  Մտնել սենյակ
+                  Մտնել
                 </Button>
               </div>
-            )}
-          </div>
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
+    </div>
+  )
+}
+
+function P2PChatArea({
+  connections, messages, input, onInputChange, onSend, onFileSelect, onSendFile, selectedFile
+}: {
+  connections: string[]
+  messages: {id: string, text: string, from: string, time: Date}[]
+  input: string
+  onInputChange: (v: string) => void
+  onSend: () => void
+  onFileSelect: (f: File | null) => void
+  onSendFile: () => void
+  selectedFile: File | null
+}) {
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  return (
+    <div className="space-y-3 border-t pt-3">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className={`w-2 h-2 rounded-full ${connections.length > 0 ? 'bg-green-500' : 'bg-yellow-500 animate-pulse'}`} />
+        {connections.length > 0 ? `${connections.length} կապակցված` : 'Սպասում կապին...'}
+      </div>
+      <ScrollArea className="h-40 border rounded-md p-2">
+        {messages.length === 0 && <p className="text-xs text-muted-foreground text-center py-4">Չատը սկսվել է</p>}
+        {messages.map((m) => (
+          <div key={m.id} className={`text-sm mb-1 ${m.from === 'me' ? 'text-right' : 'text-left'}`}>
+            <span className={m.from === 'me' ? 'text-violet-600' : 'text-blue-600'}>
+              {m.from === 'me' ? 'Դու' : m.from.slice(0, 8)}
+            </span>
+            <span className="ml-2">{m.text}</span>
+          </div>
+        ))}
+      </ScrollArea>
+      <div className="flex gap-2">
+        <Input
+          value={input}
+          onChange={(e) => onInputChange(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') onSend() }}
+          placeholder="Հաղորդագրություն..."
+          className="flex-1"
+        />
+        <Button onClick={onSend} size="icon">Ուղարկել</Button>
+      </div>
+      <div className="flex gap-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          className="hidden"
+          onChange={(e) => onFileSelect(e.target.files?.[0] || null)}
+        />
+        <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="flex-1">
+          <FileText className="h-4 w-4 mr-1" /> Ֆայլ
+        </Button>
+        {selectedFile && (
+          <Button size="sm" onClick={onSendFile} className="flex-1">
+            Ուղարկել {selectedFile.name}
+          </Button>
+        )}
+      </div>
     </div>
   )
 }
@@ -562,7 +636,7 @@ function WelcomeScreen({ onStart }: { onStart: (name: string, avatar: string) =>
             AWESchool AI
           </h1>
           <p className="text-gray-600 text-sm md:text-base mb-6">
-            Քո անհատական AI ուսուցիչը՝ ամենադասավանելի և ապահով։
+            Քո անհատական AI ուսուցիչը՝ ապահով և հզոր։
           </p>
 
           {step === 'name' ? (
