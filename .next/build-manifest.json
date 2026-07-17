@@ -7,9 +7,15 @@
     "static/chunks/0cz1d0mv5g_q7.js"
   ],
   "lowPriorityFiles": [
+<<<<<<< ours
     "static/5G7MSv9Kv2uRZ77WvqFsR/_buildManifest.js",
     "static/5G7MSv9Kv2uRZ77WvqFsR/_ssgManifest.js",
     "static/5G7MSv9Kv2uRZ77WvqFsR/_clientMiddlewareManifest.js"
+=======
+    "static/tdoYvY90lvkUiaYm0cWkg/_buildManifest.js",
+    "static/tdoYvY90lvkUiaYm0cWkg/_ssgManifest.js",
+    "static/tdoYvY90lvkUiaYm0cWkg/_clientMiddlewareManifest.js"
+>>>>>>> theirs
   ],
   "rootMainFiles": [
     "static/chunks/1wgaoxo6m8-su.js",
