@@ -14,7 +14,7 @@ import { useProgressStore } from '@/lib/store/progress'
 import { ChatInterface } from '@/components/ai/chat-interface'
 import { AiSettings } from '@/components/ai/ai-settings'
 import { encryptData, decryptData, generateId } from '@/lib/crypto'
-import { P2PManager, P2PMessage, P2PStatus } from '@/lib/p2p'
+import { P2PManager, P2PMessage, P2PStatus, getP2PMessageHistory, saveP2PMessage, clearP2PHistory } from '@/lib/p2p'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
@@ -251,6 +251,17 @@ export default function Home() {
     }
   }
 
+  const loadP2PHistory = (roomId: string) => {
+    const history = getP2PMessageHistory(roomId)
+    const formatted = history.map((msg: P2PMessage) => ({
+      id: nanoid(),
+      text: msg.type === 'text' ? msg.payload.content : `[${msg.type}]`,
+      from: msg.senderId,
+      time: new Date(msg.timestamp)
+    }))
+    setP2pMessages(formatted)
+  }
+
   const handleP2PMessage = (msg: P2PMessage, fromId: string) => {
     const newMsg = {
       id: nanoid(),
@@ -259,6 +270,7 @@ export default function Home() {
       time: new Date(msg.timestamp)
     }
     setP2pMessages(prev => [...prev, newMsg])
+    saveP2PMessage(p2pRoomId, msg)
     
     if (msg.type === 'text') {
       setTypingUsers(prev => prev.filter(id => id !== fromId))
@@ -268,6 +280,7 @@ export default function Home() {
   const handleSendP2PMessage = () => {
     if (!p2pInput.trim() || !p2pRef.current) return
     const msg: P2PMessage = {
+      id: nanoid(),
       type: 'text',
       payload: { content: p2pInput },
       senderId: p2pRef.current.localId || '',
@@ -276,6 +289,7 @@ export default function Home() {
     const connections = p2pRef.current.getConnections()
     if (connections.length > 0) {
       p2pRef.current.broadcast(msg)
+      saveP2PMessage(p2pRoomId, msg)
       setP2pMessages(prev => [...prev, {
         id: nanoid(),
         text: p2pInput,
@@ -291,6 +305,7 @@ export default function Home() {
     const reader = new FileReader()
     reader.onload = () => {
       const msg: P2PMessage = {
+        id: nanoid(),
         type: 'file',
         payload: {
           name: selectedFile.name,
@@ -301,6 +316,7 @@ export default function Home() {
         timestamp: Date.now()
       }
       p2pRef.current!.broadcast(msg)
+      saveP2PMessage(p2pRoomId, msg)
       toast.success('Ֆայլը ուղարկվեց')
       setSelectedFile(null)
     }

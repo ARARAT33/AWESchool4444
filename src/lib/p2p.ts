@@ -4,6 +4,7 @@ export type P2PStatus = 'idle' | 'connecting' | 'connected' | 'error'
 export type P2PMessageType = 'text' | 'file' | 'call-offer' | 'call-answer' | 'call-end' | 'group-invite'
 
 export interface P2PMessage {
+  id: string
   type: P2PMessageType
   payload: any
   senderId: string
@@ -16,6 +17,37 @@ export interface P2PConnection {
   conn: any
   isInitiator: boolean
   isGroup: boolean
+}
+
+const P2P_HISTORY_KEY = 'p2p-message-history'
+
+export function getP2PMessageHistory(roomId: string): P2PMessage[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(P2P_HISTORY_KEY) || '{}')
+    return all[roomId] || []
+  } catch {
+    return []
+  }
+}
+
+export function saveP2PMessage(roomId: string, message: P2PMessage) {
+  try {
+    const all = JSON.parse(localStorage.getItem(P2P_HISTORY_KEY) || '{}')
+    if (!all[roomId]) all[roomId] = []
+    all[roomId].push(message)
+    if (all[roomId].length > 500) {
+      all[roomId] = all[roomId].slice(-500)
+    }
+    localStorage.setItem(P2P_HISTORY_KEY, JSON.stringify(all))
+  } catch {}
+}
+
+export function clearP2PHistory(roomId: string) {
+  try {
+    const all = JSON.parse(localStorage.getItem(P2P_HISTORY_KEY) || '{}')
+    delete all[roomId]
+    localStorage.setItem(P2P_HISTORY_KEY, JSON.stringify(all))
+  } catch {}
 }
 
 export class P2PManager {
