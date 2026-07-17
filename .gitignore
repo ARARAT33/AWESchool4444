@@ -18,6 +18,7 @@ ENV/
 node_modules/
 
 # Build artifacts
+.next/
 build/
 dist/
 *.egg

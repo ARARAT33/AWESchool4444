@@ -1,7 +1,7 @@
 import { Peer } from 'peerjs'
 
 export type P2PStatus = 'idle' | 'connecting' | 'connected' | 'error'
-export type P2PMessageType = 'text' | 'file' | 'call-offer' | 'call-answer' | 'call-end' | 'group-invite'
+export type P2PMessageType = 'text' | 'file' | 'call-offer' | 'call-answer' | 'call-end' | 'typing'
 
 export interface P2PMessage {
   id: string
@@ -20,6 +20,7 @@ export interface P2PConnection {
 }
 
 const P2P_HISTORY_KEY = 'p2p-message-history'
+const P2P_SESSION_KEY = 'p2p-active-session'
 
 export function getP2PMessageHistory(roomId: string): P2PMessage[] {
   try {
@@ -50,6 +51,23 @@ export function clearP2PHistory(roomId: string) {
   } catch {}
 }
 
+export function getActiveP2PSession(): { type: 'group' | 'chat'; id: string } | null {
+  try {
+    const saved = localStorage.getItem(P2P_SESSION_KEY)
+    return saved ? JSON.parse(saved) : null
+  } catch {
+    return null
+  }
+}
+
+export function setActiveP2PSession(session: { type: 'group' | 'chat'; id: string } | null) {
+  if (session) {
+    localStorage.setItem(P2P_SESSION_KEY, JSON.stringify(session))
+  } else {
+    localStorage.removeItem(P2P_SESSION_KEY)
+  }
+}
+
 export class P2PManager {
   peer: Peer | null = null
   connections: Map<string, P2PConnection> = new Map()
@@ -58,6 +76,7 @@ export class P2PManager {
   onMessage: ((msg: P2PMessage, fromId: string) => void) | null = null
   onStatusChange: ((status: P2PStatus) => void) | null = null
   onConnectionChange: ((connections: string[]) => void) | null = null
+  onCallReceived: ((call: any, fromId: string) => void) | null = null
 
   private generateGroupId(): string {
     const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
@@ -93,6 +112,10 @@ export class P2PManager {
         this.setupConnection(conn, conn.peer, true)
       })
 
+      this.peer.on('call', (call) => {
+        this.onCallReceived?.(call, call.peer)
+      })
+
       this.peer.on('error', (err) => {
         this.status = 'error'
         this.onStatusChange?.('error')
@@ -114,6 +137,10 @@ export class P2PManager {
 
       this.peer.on('connection', (conn) => {
         this.setupConnection(conn, conn.peer, true)
+      })
+
+      this.peer.on('call', (call) => {
+        this.onCallReceived?.(call, call.peer)
       })
 
       this.peer.on('error', (err) => {
